@@ -10,7 +10,7 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-var bearerTokenPattern = regexp.MustCompile(`(?i)\bBearer\s+(?:Bearer\s+)*(?:\[REDACTED\]|"[^"]*"|'[^']*'|[^\s"',;\)\]]+)`)
+var bearerTokenPattern = regexp.MustCompile(`(?i)\bBearer\s+(?:Bearer\s+)*(?:\[REDACTED\]|"[^"]*"|'[^']*'|["'](?:\[REDACTED\]|[^\s"',;\)\]]+)|[^\s"',;\)\]]+)`)
 
 func redactBearer(msg string) string {
 	return bearerTokenPattern.ReplaceAllString(msg, "Bearer [REDACTED]")
@@ -35,7 +35,11 @@ func redactCredentials(msg string, secrets ...string) string {
 		if len(candidate) < 8 || isSentinelOverlap(candidate) {
 			continue
 		}
-		redacted = strings.ReplaceAll(redacted, candidate, "[REDACTED]")
+		parts := strings.Split(redacted, "[REDACTED]")
+		for i, part := range parts {
+			parts[i] = strings.ReplaceAll(part, candidate, "[REDACTED]")
+		}
+		redacted = strings.Join(parts, "[REDACTED]")
 	}
 	return redactBearer(redacted)
 }

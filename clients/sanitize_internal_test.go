@@ -88,4 +88,26 @@ func TestSanitizeError_UnwrapAndTokenScrubbing(t *testing.T) {
 			assert.NotContains(t, redacted, "[[REDACTED]]")
 		}
 	})
+
+	t.Run("unclosed quotes after Bearer are scrubbed", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "auth failed: Bearer [REDACTED]", redactCredentials(`auth failed: Bearer "secret-123`, "secret-123"))
+		assert.Equal(t, "auth failed: Bearer [REDACTED]", redactCredentials(`auth failed: Bearer 'secret-123`, "secret-123"))
+		assert.Equal(t, "auth failed: Bearer [REDACTED]", redactCredentials(`auth failed: Bearer "secret-123`))
+		assert.Equal(t, "auth failed: Bearer [REDACTED]", redactCredentials(`auth failed: Bearer 'secret-123`))
+	})
+
+	t.Run("caller-bracketed secret is redacted cleanly", func(t *testing.T) {
+		t.Parallel()
+		out := redactCredentials("[secret-1234]", "secret-1234")
+		assert.Equal(t, "[[REDACTED]]", out)
+		assert.NotContains(t, out, "secret-1234")
+	})
+
+	t.Run("partial sentinel boundary overlap preserves existing [REDACTED] marker", func(t *testing.T) {
+		t.Parallel()
+		out := redactCredentials("[REDACTED]x]", "REDACTED]x")
+		assert.Equal(t, "[REDACTED]x]", out)
+		assert.NotContains(t, out, "[[REDACTED]]")
+	})
 }

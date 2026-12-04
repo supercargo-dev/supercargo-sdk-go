@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"strings"
 	"sync"
@@ -1133,7 +1134,7 @@ func TestGatewayClient_WithTokenProvider_DynamicAndErrorScrubbing(t *testing.T) 
 			"bufnet",
 			clients.WithGRPCConn(conn),
 			clients.WithTokenProvider(func(ctx context.Context) (string, error) {
-				return "", errors.New("oauth refresh failed for Bearer " + secret)
+				return "", fmt.Errorf("oidc exchange failed for Bearer %s: %w", secret, context.DeadlineExceeded)
 			}),
 		)
 		require.NoError(t, err)
@@ -1143,6 +1144,7 @@ func TestGatewayClient_WithTokenProvider_DynamicAndErrorScrubbing(t *testing.T) 
 		require.NoError(t, err)
 		_, err = client.BatchIngest(context.Background(), "urn:supercargo:hub:contract:orders", []*clients.BatchRecord{rec})
 		require.Error(t, err)
+		assert.True(t, errors.Is(err, context.DeadlineExceeded))
 		assert.Contains(t, err.Error(), "Bearer [REDACTED]")
 		assert.NotContains(t, err.Error(), secret)
 		for u := err; u != nil; u = errors.Unwrap(u) {
