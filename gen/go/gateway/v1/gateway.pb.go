@@ -24,6 +24,58 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type BatchRecordStatus int32
+
+const (
+	BatchRecordStatus_BATCH_RECORD_STATUS_UNSPECIFIED BatchRecordStatus = 0
+	BatchRecordStatus_BATCH_RECORD_STATUS_ACCEPTED    BatchRecordStatus = 1
+	BatchRecordStatus_BATCH_RECORD_STATUS_QUARANTINED BatchRecordStatus = 2
+	BatchRecordStatus_BATCH_RECORD_STATUS_REJECTED    BatchRecordStatus = 3
+)
+
+// Enum value maps for BatchRecordStatus.
+var (
+	BatchRecordStatus_name = map[int32]string{
+		0: "BATCH_RECORD_STATUS_UNSPECIFIED",
+		1: "BATCH_RECORD_STATUS_ACCEPTED",
+		2: "BATCH_RECORD_STATUS_QUARANTINED",
+		3: "BATCH_RECORD_STATUS_REJECTED",
+	}
+	BatchRecordStatus_value = map[string]int32{
+		"BATCH_RECORD_STATUS_UNSPECIFIED": 0,
+		"BATCH_RECORD_STATUS_ACCEPTED":    1,
+		"BATCH_RECORD_STATUS_QUARANTINED": 2,
+		"BATCH_RECORD_STATUS_REJECTED":    3,
+	}
+)
+
+func (x BatchRecordStatus) Enum() *BatchRecordStatus {
+	p := new(BatchRecordStatus)
+	*p = x
+	return p
+}
+
+func (x BatchRecordStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (BatchRecordStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_gateway_v1_gateway_proto_enumTypes[0].Descriptor()
+}
+
+func (BatchRecordStatus) Type() protoreflect.EnumType {
+	return &file_gateway_v1_gateway_proto_enumTypes[0]
+}
+
+func (x BatchRecordStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use BatchRecordStatus.Descriptor instead.
+func (BatchRecordStatus) EnumDescriptor() ([]byte, []int) {
+	return file_gateway_v1_gateway_proto_rawDescGZIP(), []int{0}
+}
+
 type IngestRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Urn           string                 `protobuf:"bytes,1,opt,name=urn,proto3" json:"urn,omitempty"`                                                                                         // The URN of the dataset/port.
@@ -212,6 +264,270 @@ func (x *ValidationError) GetViolationType() string {
 	return ""
 }
 
+type BatchIngestRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Urn           string                 `protobuf:"bytes,1,opt,name=urn,proto3" json:"urn,omitempty"`                                                                                         // The URN of the dataset/port.
+	Records       []*BatchIngestRecord   `protobuf:"bytes,2,rep,name=records,proto3" json:"records,omitempty"`                                                                                 // Batch of data records (1..1000).
+	Attributes    map[string]string      `protobuf:"bytes,3,rep,name=attributes,proto3" json:"attributes,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"` // Batch-level metadata attributes.
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchIngestRequest) Reset() {
+	*x = BatchIngestRequest{}
+	mi := &file_gateway_v1_gateway_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchIngestRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchIngestRequest) ProtoMessage() {}
+
+func (x *BatchIngestRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_gateway_v1_gateway_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchIngestRequest.ProtoReflect.Descriptor instead.
+func (*BatchIngestRequest) Descriptor() ([]byte, []int) {
+	return file_gateway_v1_gateway_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *BatchIngestRequest) GetUrn() string {
+	if x != nil {
+		return x.Urn
+	}
+	return ""
+}
+
+func (x *BatchIngestRequest) GetRecords() []*BatchIngestRecord {
+	if x != nil {
+		return x.Records
+	}
+	return nil
+}
+
+func (x *BatchIngestRequest) GetAttributes() map[string]string {
+	if x != nil {
+		return x.Attributes
+	}
+	return nil
+}
+
+type BatchIngestRecord struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Data          *structpb.Struct       `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`                                                                                       // The data payload.
+	Attributes    map[string]string      `protobuf:"bytes,2,rep,name=attributes,proto3" json:"attributes,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"` // Per-record metadata attributes (overrides batch-level keys).
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchIngestRecord) Reset() {
+	*x = BatchIngestRecord{}
+	mi := &file_gateway_v1_gateway_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchIngestRecord) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchIngestRecord) ProtoMessage() {}
+
+func (x *BatchIngestRecord) ProtoReflect() protoreflect.Message {
+	mi := &file_gateway_v1_gateway_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchIngestRecord.ProtoReflect.Descriptor instead.
+func (*BatchIngestRecord) Descriptor() ([]byte, []int) {
+	return file_gateway_v1_gateway_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *BatchIngestRecord) GetData() *structpb.Struct {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+func (x *BatchIngestRecord) GetAttributes() map[string]string {
+	if x != nil {
+		return x.Attributes
+	}
+	return nil
+}
+
+type BatchRecordResult struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Index            int32                  `protobuf:"varint,1,opt,name=index,proto3" json:"index,omitempty"`
+	Status           BatchRecordStatus      `protobuf:"varint,2,opt,name=status,proto3,enum=gateway.v1.BatchRecordStatus" json:"status,omitempty"`
+	MessageId        string                 `protobuf:"bytes,3,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	ValidationErrors []*ValidationError     `protobuf:"bytes,4,rep,name=validation_errors,json=validationErrors,proto3" json:"validation_errors,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *BatchRecordResult) Reset() {
+	*x = BatchRecordResult{}
+	mi := &file_gateway_v1_gateway_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchRecordResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchRecordResult) ProtoMessage() {}
+
+func (x *BatchRecordResult) ProtoReflect() protoreflect.Message {
+	mi := &file_gateway_v1_gateway_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchRecordResult.ProtoReflect.Descriptor instead.
+func (*BatchRecordResult) Descriptor() ([]byte, []int) {
+	return file_gateway_v1_gateway_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *BatchRecordResult) GetIndex() int32 {
+	if x != nil {
+		return x.Index
+	}
+	return 0
+}
+
+func (x *BatchRecordResult) GetStatus() BatchRecordStatus {
+	if x != nil {
+		return x.Status
+	}
+	return BatchRecordStatus_BATCH_RECORD_STATUS_UNSPECIFIED
+}
+
+func (x *BatchRecordResult) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *BatchRecordResult) GetValidationErrors() []*ValidationError {
+	if x != nil {
+		return x.ValidationErrors
+	}
+	return nil
+}
+
+type BatchIngestResponse struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Success          bool                   `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
+	AcceptedCount    int32                  `protobuf:"varint,2,opt,name=accepted_count,json=acceptedCount,proto3" json:"accepted_count,omitempty"`
+	QuarantinedCount int32                  `protobuf:"varint,3,opt,name=quarantined_count,json=quarantinedCount,proto3" json:"quarantined_count,omitempty"`
+	RejectedCount    int32                  `protobuf:"varint,4,opt,name=rejected_count,json=rejectedCount,proto3" json:"rejected_count,omitempty"`
+	Results          []*BatchRecordResult   `protobuf:"bytes,5,rep,name=results,proto3" json:"results,omitempty"`
+	TraceId          string                 `protobuf:"bytes,6,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *BatchIngestResponse) Reset() {
+	*x = BatchIngestResponse{}
+	mi := &file_gateway_v1_gateway_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchIngestResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchIngestResponse) ProtoMessage() {}
+
+func (x *BatchIngestResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_gateway_v1_gateway_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchIngestResponse.ProtoReflect.Descriptor instead.
+func (*BatchIngestResponse) Descriptor() ([]byte, []int) {
+	return file_gateway_v1_gateway_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *BatchIngestResponse) GetSuccess() bool {
+	if x != nil {
+		return x.Success
+	}
+	return false
+}
+
+func (x *BatchIngestResponse) GetAcceptedCount() int32 {
+	if x != nil {
+		return x.AcceptedCount
+	}
+	return 0
+}
+
+func (x *BatchIngestResponse) GetQuarantinedCount() int32 {
+	if x != nil {
+		return x.QuarantinedCount
+	}
+	return 0
+}
+
+func (x *BatchIngestResponse) GetRejectedCount() int32 {
+	if x != nil {
+		return x.RejectedCount
+	}
+	return 0
+}
+
+func (x *BatchIngestResponse) GetResults() []*BatchRecordResult {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
+func (x *BatchIngestResponse) GetTraceId() string {
+	if x != nil {
+		return x.TraceId
+	}
+	return ""
+}
+
 var File_gateway_v1_gateway_proto protoreflect.FileDescriptor
 
 const file_gateway_v1_gateway_proto_rawDesc = "" +
@@ -237,9 +553,45 @@ const file_gateway_v1_gateway_proto_rawDesc = "" +
 	"\n" +
 	"field_path\x18\x01 \x01(\tB\x06\xc2\xc1\x18\x02\b\x01R\tfieldPath\x12!\n" +
 	"\bfield_id\x18\x02 \x01(\x04B\x06\xc2\xc1\x18\x02\b\x02R\afieldId\x12-\n" +
-	"\x0eviolation_type\x18\x03 \x01(\tB\x06\xc2\xc1\x18\x02\b\x03R\rviolationType2Q\n" +
+	"\x0eviolation_type\x18\x03 \x01(\tB\x06\xc2\xc1\x18\x02\b\x03R\rviolationType\"\xe1\x02\n" +
+	"\x12BatchIngestRequest\x12a\n" +
+	"\x03urn\x18\x01 \x01(\tBO\xfaBFrD2B^urn:supercargo:[a-z0-9-]+:[a-z0-9_-]+:[a-z0-9.-]+(:[a-z0-9.-]+)*$\xc2\xc1\x18\x02\b\x01R\x03urn\x12Q\n" +
+	"\arecords\x18\x02 \x03(\v2\x1d.gateway.v1.BatchIngestRecordB\x18\xfaB\x0f\x92\x01\f\b\x01\x10\xe8\a\"\x05\x8a\x01\x02\x10\x01\xc2\xc1\x18\x02\b\x02R\arecords\x12V\n" +
+	"\n" +
+	"attributes\x18\x03 \x03(\v2..gateway.v1.BatchIngestRequest.AttributesEntryB\x06\xc2\xc1\x18\x02\b\x03R\n" +
+	"attributes\x1a=\n" +
+	"\x0fAttributesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe6\x01\n" +
+	"\x11BatchIngestRecord\x12;\n" +
+	"\x04data\x18\x01 \x01(\v2\x17.google.protobuf.StructB\x0e\xfaB\x05\x8a\x01\x02\x10\x01\xc2\xc1\x18\x02\b\x01R\x04data\x12U\n" +
+	"\n" +
+	"attributes\x18\x02 \x03(\v2-.gateway.v1.BatchIngestRecord.AttributesEntryB\x06\xc2\xc1\x18\x02\b\x02R\n" +
+	"attributes\x1a=\n" +
+	"\x0fAttributesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe9\x01\n" +
+	"\x11BatchRecordResult\x12\x1c\n" +
+	"\x05index\x18\x01 \x01(\x05B\x06\xc2\xc1\x18\x02\b\x01R\x05index\x12=\n" +
+	"\x06status\x18\x02 \x01(\x0e2\x1d.gateway.v1.BatchRecordStatusB\x06\xc2\xc1\x18\x02\b\x02R\x06status\x12%\n" +
+	"\n" +
+	"message_id\x18\x03 \x01(\tB\x06\xc2\xc1\x18\x02\b\x03R\tmessageId\x12P\n" +
+	"\x11validation_errors\x18\x04 \x03(\v2\x1b.gateway.v1.ValidationErrorB\x06\xc2\xc1\x18\x02\b\x04R\x10validationErrors\"\xae\x02\n" +
+	"\x13BatchIngestResponse\x12 \n" +
+	"\asuccess\x18\x01 \x01(\bB\x06\xc2\xc1\x18\x02\b\x01R\asuccess\x12-\n" +
+	"\x0eaccepted_count\x18\x02 \x01(\x05B\x06\xc2\xc1\x18\x02\b\x02R\racceptedCount\x123\n" +
+	"\x11quarantined_count\x18\x03 \x01(\x05B\x06\xc2\xc1\x18\x02\b\x03R\x10quarantinedCount\x12-\n" +
+	"\x0erejected_count\x18\x04 \x01(\x05B\x06\xc2\xc1\x18\x02\b\x04R\rrejectedCount\x12?\n" +
+	"\aresults\x18\x05 \x03(\v2\x1d.gateway.v1.BatchRecordResultB\x06\xc2\xc1\x18\x02\b\x05R\aresults\x12!\n" +
+	"\btrace_id\x18\x06 \x01(\tB\x06\xc2\xc1\x18\x02\b\x06R\atraceId*\xa1\x01\n" +
+	"\x11BatchRecordStatus\x12#\n" +
+	"\x1fBATCH_RECORD_STATUS_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cBATCH_RECORD_STATUS_ACCEPTED\x10\x01\x12#\n" +
+	"\x1fBATCH_RECORD_STATUS_QUARANTINED\x10\x02\x12 \n" +
+	"\x1cBATCH_RECORD_STATUS_REJECTED\x10\x032\xa1\x01\n" +
 	"\x0eGatewayService\x12?\n" +
-	"\x06Ingest\x12\x19.gateway.v1.IngestRequest\x1a\x1a.gateway.v1.IngestResponseB\xb0\x01\n" +
+	"\x06Ingest\x12\x19.gateway.v1.IngestRequest\x1a\x1a.gateway.v1.IngestResponse\x12N\n" +
+	"\vBatchIngest\x12\x1e.gateway.v1.BatchIngestRequest\x1a\x1f.gateway.v1.BatchIngestResponseB\xb0\x01\n" +
 	"\x0ecom.gateway.v1B\fGatewayProtoP\x01ZGgithub.com/supercargo-dev/supercargo-sdk-go/gen/go/gateway/v1;gatewayv1\xa2\x02\x03GXX\xaa\x02\n" +
 	"Gateway.V1\xca\x02\n" +
 	"Gateway\\V1\xe2\x02\x16Gateway\\V1\\GPBMetadata\xea\x02\vGateway::V1b\x06proto3"
@@ -256,25 +608,42 @@ func file_gateway_v1_gateway_proto_rawDescGZIP() []byte {
 	return file_gateway_v1_gateway_proto_rawDescData
 }
 
-var file_gateway_v1_gateway_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_gateway_v1_gateway_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_gateway_v1_gateway_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_gateway_v1_gateway_proto_goTypes = []any{
-	(*IngestRequest)(nil),   // 0: gateway.v1.IngestRequest
-	(*IngestResponse)(nil),  // 1: gateway.v1.IngestResponse
-	(*ValidationError)(nil), // 2: gateway.v1.ValidationError
-	nil,                     // 3: gateway.v1.IngestRequest.AttributesEntry
-	(*structpb.Struct)(nil), // 4: google.protobuf.Struct
+	(BatchRecordStatus)(0),      // 0: gateway.v1.BatchRecordStatus
+	(*IngestRequest)(nil),       // 1: gateway.v1.IngestRequest
+	(*IngestResponse)(nil),      // 2: gateway.v1.IngestResponse
+	(*ValidationError)(nil),     // 3: gateway.v1.ValidationError
+	(*BatchIngestRequest)(nil),  // 4: gateway.v1.BatchIngestRequest
+	(*BatchIngestRecord)(nil),   // 5: gateway.v1.BatchIngestRecord
+	(*BatchRecordResult)(nil),   // 6: gateway.v1.BatchRecordResult
+	(*BatchIngestResponse)(nil), // 7: gateway.v1.BatchIngestResponse
+	nil,                         // 8: gateway.v1.IngestRequest.AttributesEntry
+	nil,                         // 9: gateway.v1.BatchIngestRequest.AttributesEntry
+	nil,                         // 10: gateway.v1.BatchIngestRecord.AttributesEntry
+	(*structpb.Struct)(nil),     // 11: google.protobuf.Struct
 }
 var file_gateway_v1_gateway_proto_depIdxs = []int32{
-	4, // 0: gateway.v1.IngestRequest.data:type_name -> google.protobuf.Struct
-	3, // 1: gateway.v1.IngestRequest.attributes:type_name -> gateway.v1.IngestRequest.AttributesEntry
-	2, // 2: gateway.v1.IngestResponse.validation_errors:type_name -> gateway.v1.ValidationError
-	0, // 3: gateway.v1.GatewayService.Ingest:input_type -> gateway.v1.IngestRequest
-	1, // 4: gateway.v1.GatewayService.Ingest:output_type -> gateway.v1.IngestResponse
-	4, // [4:5] is the sub-list for method output_type
-	3, // [3:4] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	11, // 0: gateway.v1.IngestRequest.data:type_name -> google.protobuf.Struct
+	8,  // 1: gateway.v1.IngestRequest.attributes:type_name -> gateway.v1.IngestRequest.AttributesEntry
+	3,  // 2: gateway.v1.IngestResponse.validation_errors:type_name -> gateway.v1.ValidationError
+	5,  // 3: gateway.v1.BatchIngestRequest.records:type_name -> gateway.v1.BatchIngestRecord
+	9,  // 4: gateway.v1.BatchIngestRequest.attributes:type_name -> gateway.v1.BatchIngestRequest.AttributesEntry
+	11, // 5: gateway.v1.BatchIngestRecord.data:type_name -> google.protobuf.Struct
+	10, // 6: gateway.v1.BatchIngestRecord.attributes:type_name -> gateway.v1.BatchIngestRecord.AttributesEntry
+	0,  // 7: gateway.v1.BatchRecordResult.status:type_name -> gateway.v1.BatchRecordStatus
+	3,  // 8: gateway.v1.BatchRecordResult.validation_errors:type_name -> gateway.v1.ValidationError
+	6,  // 9: gateway.v1.BatchIngestResponse.results:type_name -> gateway.v1.BatchRecordResult
+	1,  // 10: gateway.v1.GatewayService.Ingest:input_type -> gateway.v1.IngestRequest
+	4,  // 11: gateway.v1.GatewayService.BatchIngest:input_type -> gateway.v1.BatchIngestRequest
+	2,  // 12: gateway.v1.GatewayService.Ingest:output_type -> gateway.v1.IngestResponse
+	7,  // 13: gateway.v1.GatewayService.BatchIngest:output_type -> gateway.v1.BatchIngestResponse
+	12, // [12:14] is the sub-list for method output_type
+	10, // [10:12] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_gateway_v1_gateway_proto_init() }
@@ -287,13 +656,14 @@ func file_gateway_v1_gateway_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_gateway_v1_gateway_proto_rawDesc), len(file_gateway_v1_gateway_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   4,
+			NumEnums:      1,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_gateway_v1_gateway_proto_goTypes,
 		DependencyIndexes: file_gateway_v1_gateway_proto_depIdxs,
+		EnumInfos:         file_gateway_v1_gateway_proto_enumTypes,
 		MessageInfos:      file_gateway_v1_gateway_proto_msgTypes,
 	}.Build()
 	File_gateway_v1_gateway_proto = out.File

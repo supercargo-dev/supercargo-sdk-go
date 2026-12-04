@@ -35,18 +35,24 @@ const (
 const (
 	// GatewayServiceIngestProcedure is the fully-qualified name of the GatewayService's Ingest RPC.
 	GatewayServiceIngestProcedure = "/gateway.v1.GatewayService/Ingest"
+	// GatewayServiceBatchIngestProcedure is the fully-qualified name of the GatewayService's
+	// BatchIngest RPC.
+	GatewayServiceBatchIngestProcedure = "/gateway.v1.GatewayService/BatchIngest"
 )
 
 // These variables are the protoreflect.Descriptor objects for the RPCs defined in this package.
 var (
-	gatewayServiceServiceDescriptor      = v1.File_gateway_v1_gateway_proto.Services().ByName("GatewayService")
-	gatewayServiceIngestMethodDescriptor = gatewayServiceServiceDescriptor.Methods().ByName("Ingest")
+	gatewayServiceServiceDescriptor           = v1.File_gateway_v1_gateway_proto.Services().ByName("GatewayService")
+	gatewayServiceIngestMethodDescriptor      = gatewayServiceServiceDescriptor.Methods().ByName("Ingest")
+	gatewayServiceBatchIngestMethodDescriptor = gatewayServiceServiceDescriptor.Methods().ByName("BatchIngest")
 )
 
 // GatewayServiceClient is a client for the gateway.v1.GatewayService service.
 type GatewayServiceClient interface {
 	// Ingests a single data record, validates it, encrypts PII, and publishes it.
 	Ingest(context.Context, *connect.Request[v1.IngestRequest]) (*connect.Response[v1.IngestResponse], error)
+	// Ingests a batch of up to 1,000 data records sharing a contract URN.
+	BatchIngest(context.Context, *connect.Request[v1.BatchIngestRequest]) (*connect.Response[v1.BatchIngestResponse], error)
 }
 
 // NewGatewayServiceClient constructs a client for the gateway.v1.GatewayService service. By
@@ -65,12 +71,19 @@ func NewGatewayServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(gatewayServiceIngestMethodDescriptor),
 			connect.WithClientOptions(opts...),
 		),
+		batchIngest: connect.NewClient[v1.BatchIngestRequest, v1.BatchIngestResponse](
+			httpClient,
+			baseURL+GatewayServiceBatchIngestProcedure,
+			connect.WithSchema(gatewayServiceBatchIngestMethodDescriptor),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // gatewayServiceClient implements GatewayServiceClient.
 type gatewayServiceClient struct {
-	ingest *connect.Client[v1.IngestRequest, v1.IngestResponse]
+	ingest      *connect.Client[v1.IngestRequest, v1.IngestResponse]
+	batchIngest *connect.Client[v1.BatchIngestRequest, v1.BatchIngestResponse]
 }
 
 // Ingest calls gateway.v1.GatewayService.Ingest.
@@ -78,10 +91,17 @@ func (c *gatewayServiceClient) Ingest(ctx context.Context, req *connect.Request[
 	return c.ingest.CallUnary(ctx, req)
 }
 
+// BatchIngest calls gateway.v1.GatewayService.BatchIngest.
+func (c *gatewayServiceClient) BatchIngest(ctx context.Context, req *connect.Request[v1.BatchIngestRequest]) (*connect.Response[v1.BatchIngestResponse], error) {
+	return c.batchIngest.CallUnary(ctx, req)
+}
+
 // GatewayServiceHandler is an implementation of the gateway.v1.GatewayService service.
 type GatewayServiceHandler interface {
 	// Ingests a single data record, validates it, encrypts PII, and publishes it.
 	Ingest(context.Context, *connect.Request[v1.IngestRequest]) (*connect.Response[v1.IngestResponse], error)
+	// Ingests a batch of up to 1,000 data records sharing a contract URN.
+	BatchIngest(context.Context, *connect.Request[v1.BatchIngestRequest]) (*connect.Response[v1.BatchIngestResponse], error)
 }
 
 // NewGatewayServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -96,10 +116,18 @@ func NewGatewayServiceHandler(svc GatewayServiceHandler, opts ...connect.Handler
 		connect.WithSchema(gatewayServiceIngestMethodDescriptor),
 		connect.WithHandlerOptions(opts...),
 	)
+	gatewayServiceBatchIngestHandler := connect.NewUnaryHandler(
+		GatewayServiceBatchIngestProcedure,
+		svc.BatchIngest,
+		connect.WithSchema(gatewayServiceBatchIngestMethodDescriptor),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/gateway.v1.GatewayService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case GatewayServiceIngestProcedure:
 			gatewayServiceIngestHandler.ServeHTTP(w, r)
+		case GatewayServiceBatchIngestProcedure:
+			gatewayServiceBatchIngestHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -111,4 +139,8 @@ type UnimplementedGatewayServiceHandler struct{}
 
 func (UnimplementedGatewayServiceHandler) Ingest(context.Context, *connect.Request[v1.IngestRequest]) (*connect.Response[v1.IngestResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("gateway.v1.GatewayService.Ingest is not implemented"))
+}
+
+func (UnimplementedGatewayServiceHandler) BatchIngest(context.Context, *connect.Request[v1.BatchIngestRequest]) (*connect.Response[v1.BatchIngestResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("gateway.v1.GatewayService.BatchIngest is not implemented"))
 }

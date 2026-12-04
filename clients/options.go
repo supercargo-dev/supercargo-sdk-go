@@ -3,7 +3,6 @@ package clients
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	"google.golang.org/grpc"
@@ -26,6 +25,7 @@ type clientOptions struct {
 	conn          *grpc.ClientConn
 	dialOptions   []grpc.DialOption
 	vaultStub     any
+	gatewayStub   any
 }
 
 func defaultOptions() *clientOptions {
@@ -76,12 +76,10 @@ func WithRetryDelay(d time.Duration) Option {
 	}
 }
 
-// WithChunkSize sets the maximum number of items per batch RPC (used by VaultClient).
+// WithChunkSize sets the maximum number of items per batch RPC.
 func WithChunkSize(size int) Option {
 	return func(o *clientOptions) {
-		if size > 0 {
-			o.chunkSize = size
-		}
+		o.chunkSize = size
 	}
 }
 
@@ -114,23 +112,31 @@ func WithGRPCDialOptions(opts ...grpc.DialOption) Option {
 }
 
 func attachAuthMetadata(ctx context.Context, opts *clientOptions) (context.Context, error) {
+	authCtx, _, err := attachAuthMetadataWithToken(ctx, opts)
+	return authCtx, err
+}
+
+func attachAuthMetadataWithToken(ctx context.Context, opts *clientOptions) (context.Context, string, error) {
 	if opts == nil {
-		return ctx, nil
+		return ctx, "", nil
 	}
 	if opts.token != "" {
-		token := strings.TrimPrefix(opts.token, "Bearer ")
-		return metadata.AppendToOutgoingContext(ctx, "authorization", fmt.Sprintf("Bearer %s", token)), nil
+		token := stripBearerPrefix(opts.token)
+		if token == "" {
+			return nil, "", fmt.Errorf("configured bearer token cannot be empty")
+		}
+		return metadata.AppendToOutgoingContext(ctx, "authorization", fmt.Sprintf("Bearer %s", token)), token, nil
 	}
 	if opts.tokenProvider != nil {
-		token, err := opts.tokenProvider(ctx)
+		rawToken, err := opts.tokenProvider(ctx)
 		if err != nil {
-			return nil, fmt.Errorf("failed to acquire token from token provider: %w", err)
+			return nil, "", fmt.Errorf("failed to acquire token from token provider: %w", err)
 		}
-		token = strings.TrimPrefix(token, "Bearer ")
+		token := stripBearerPrefix(rawToken)
 		if token == "" {
-			return nil, fmt.Errorf("token provider returned empty token")
+			return nil, "", fmt.Errorf("token provider returned empty token")
 		}
-		return metadata.AppendToOutgoingContext(ctx, "authorization", fmt.Sprintf("Bearer %s", token)), nil
+		return metadata.AppendToOutgoingContext(ctx, "authorization", fmt.Sprintf("Bearer %s", token)), token, nil
 	}
-	return ctx, nil
+	return ctx, "", nil
 }
