@@ -1,9 +1,13 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
+	"os"
+	"time"
 
+	"github.com/supercargo-dev/supercargo-sdk-go/clients"
 	"github.com/supercargo-dev/supercargo-sdk-go/sc"
 )
 
@@ -29,6 +33,43 @@ func (o Order) ContractConstraints() []sc.Rule {
 	}
 }
 
+func dispatchOrderBatch(ctx context.Context, addr string, order Order) error {
+	opts := []clients.Option{clients.WithChunkSize(100)}
+	if tok := os.Getenv("SUPERCARGO_TOKEN"); tok != "" {
+		opts = append(opts, clients.WithToken(tok))
+	}
+
+	client, err := clients.NewGatewayClient(addr, opts...)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = client.Close() }()
+
+	rec, err := clients.NewBatchRecord(map[string]any{
+		"buyer_email": order.BuyerEmail,
+		"buyer_phone": order.BuyerPhone,
+		"seller_id":   order.SellerID,
+		"order_total": order.OrderTotal,
+	})
+	if err != nil {
+		return err
+	}
+
+	res, err := client.BatchIngest(
+		ctx,
+		"urn:supercargo:hub:contract:order:1.0.0",
+		[]*clients.BatchRecord{rec},
+		clients.WithBatchAttributes(map[string]string{"source": "sdk-example"}),
+	)
+	if err != nil {
+		return err
+	}
+
+	fmt.Printf("Dispatched batch (accepted=%d, quarantined=%d, rejected=%d, trace=%s)\n",
+		res.AcceptedCount, res.QuarantinedCount, res.RejectedCount, res.TraceID)
+	return nil
+}
+
 func main() {
 	order := Order{
 		BuyerEmail: "customer@example.com",
@@ -45,4 +86,12 @@ func main() {
 	}
 
 	fmt.Println("DataContract validated successfully!")
+
+	if addr := os.Getenv("SUPERCARGO_GATEWAY_ADDR"); addr != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := dispatchOrderBatch(ctx, addr, order); err != nil {
+			log.Fatalf("Gateway dispatch failed: %v", err)
+		}
+	}
 }
