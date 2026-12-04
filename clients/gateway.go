@@ -191,10 +191,7 @@ func NewBatchRecord(data map[string]any, attrs ...map[string]string) (*BatchReco
 	}
 	s, err := structpb.NewStruct(data)
 	if err != nil {
-		return nil, fmt.Errorf(
-			"gateway validation failed: invalid record payload [REDACTED_PAYLOAD]: %s (remediation: provide JSON-compatible map values)",
-			redactBearer(err.Error()),
-		)
+		return nil, errors.New("gateway validation failed: invalid record payload [REDACTED_PAYLOAD] (remediation: provide valid UTF-8 JSON-compatible map values)")
 	}
 
 	var merged map[string]string
@@ -396,10 +393,24 @@ func appendValidatedChunkResult(agg *BatchIngestResult, resp *gatewayv1.BatchIng
 			talliedQuarantined++
 		case gatewayv1.BatchRecordStatus_BATCH_RECORD_STATUS_REJECTED:
 			talliedRejected++
+		default:
+			return fmt.Errorf(
+				"gateway BatchIngest failed for URN %q with payload [REDACTED_PAYLOAD]: unspecified status for record index %d (remediation: verify Gateway service health and response integrity)",
+				safeURN,
+				cloned.Index,
+			)
 		}
 	}
 
 	if resp.AcceptedCount != 0 || resp.QuarantinedCount != 0 || resp.RejectedCount != 0 {
+		if resp.AcceptedCount != talliedAccepted || resp.QuarantinedCount != talliedQuarantined || resp.RejectedCount != talliedRejected {
+			return fmt.Errorf(
+				"gateway BatchIngest failed for URN %q with payload [REDACTED_PAYLOAD]: count mismatch between summary (%d/%d/%d) and per-record results (%d/%d/%d) (remediation: verify Gateway service health and response integrity)",
+				safeURN,
+				resp.AcceptedCount, resp.QuarantinedCount, resp.RejectedCount,
+				talliedAccepted, talliedQuarantined, talliedRejected,
+			)
+		}
 		agg.AcceptedCount += resp.AcceptedCount
 		agg.QuarantinedCount += resp.QuarantinedCount
 		agg.RejectedCount += resp.RejectedCount
@@ -439,6 +450,9 @@ func retryGatewayRPC[T any](ctx context.Context, opts *clientOptions, fn func() 
 
 		lastErr = err
 		if attempt < maxRetries {
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return zero, ctxErr
+			}
 			delay := computeBackoff(opts.retryDelay, attempt)
 			timer := time.NewTimer(delay)
 			select {

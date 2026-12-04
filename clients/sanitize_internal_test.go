@@ -68,4 +68,24 @@ func TestSanitizeError_UnwrapAndTokenScrubbing(t *testing.T) {
 		redacted := redactCredentials(msg, "error", "short", "Bearer tok1")
 		assert.Equal(t, "gateway error failed on Bearer [REDACTED] and short", redacted)
 	})
+
+	t.Run("space-containing secret inside Bearer prefix is scrubbed completely", func(t *testing.T) {
+		t.Parallel()
+		const secret = "my secret token-1234"
+		msg := "auth failed: Bearer " + secret
+		redacted := redactCredentials(msg, secret)
+		assert.Equal(t, "auth failed: Bearer [REDACTED]", redacted)
+		assert.NotContains(t, redacted, secret)
+		assert.NotContains(t, redacted, "secret token")
+	})
+
+	t.Run("sentinel-overlapping secrets do not corrupt Bearer [REDACTED]", func(t *testing.T) {
+		t.Parallel()
+		msg := "auth failed: Bearer secret-12345678"
+		for _, overlap := range []string{"REDACTED", "[REDACTE", "EDACTED]", "Bearer ["} {
+			redacted := redactCredentials(msg, overlap)
+			assert.Equal(t, "auth failed: Bearer [REDACTED]", redacted, "overlap secret %q", overlap)
+			assert.NotContains(t, redacted, "[[REDACTED]]")
+		}
+	})
 }

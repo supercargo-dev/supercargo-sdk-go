@@ -16,11 +16,14 @@ func FuzzRedactCredentials(f *testing.F) {
 		out := redactCredentials(msg, secret)
 		if strings.TrimSpace(secret) != "" {
 			clean := stripBearerPrefix(secret)
-			if len(clean) >= 8 && !strings.EqualFold(clean, "bearer") && !strings.EqualFold(clean, "[redacted]") && !strings.Contains(clean, "[REDACTED]") {
+			if len(clean) >= 8 && !isSentinelOverlap(clean) {
 				if strings.Contains(out, clean) {
 					t.Fatalf("redacted output still contains raw secret %q: %q", clean, out)
 				}
 			}
+		}
+		if !strings.Contains(msg, "[[REDACTED]]") && strings.Contains(out, "[[REDACTED]]") {
+			t.Fatalf("redacted output corrupted sentinel with double brackets: %q", out)
 		}
 		// Any unredacted Bearer <token> substring must be scrubbed.
 		strippedOut := strings.ReplaceAll(out, "Bearer [REDACTED]", "")

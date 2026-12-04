@@ -2,6 +2,7 @@ package clients_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
 	"strings"
@@ -579,6 +580,49 @@ func TestGatewayClient_PreflightValidation_ZeroNetworkCalls(t *testing.T) {
 			assert.Nil(t, rec)
 			assert.Contains(t, err.Error(), "cannot be nil")
 		})
+
+		t.Run("NewBatchRecord scrubs cleartext keys and values on structpb conversion error", func(t *testing.T) {
+			t.Parallel()
+			cases := []struct {
+				name      string
+				data      map[string]any
+				forbidden []string
+			}{
+				{
+					name:      "invalid UTF-8 string value",
+					data:      map[string]any{"email": "secret-alice\xff@example.com"},
+					forbidden: []string{"secret-alice", "@example.com"},
+				},
+				{
+					name:      "invalid UTF-8 map key",
+					data:      map[string]any{"secret_key_\xff": "secret_val_123"},
+					forbidden: []string{"secret_key_", "secret_val_123"},
+				},
+				{
+					name:      "invalid json.Number",
+					data:      map[string]any{"ssn_num": json.Number("123-45-6789-secret")},
+					forbidden: []string{"123-45-6789-secret", "ssn_num"},
+				},
+				{
+					name:      "unsupported Go type",
+					data:      map[string]any{"secret_channel": make(chan int)},
+					forbidden: []string{"secret_channel"},
+				},
+			}
+
+			for _, tc := range cases {
+				t.Run(tc.name, func(t *testing.T) {
+					t.Parallel()
+					rec, err := clients.NewBatchRecord(tc.data)
+					require.Error(t, err)
+					assert.Nil(t, rec)
+					assert.Contains(t, err.Error(), "[REDACTED_PAYLOAD]")
+					for _, secret := range tc.forbidden {
+						assert.NotContains(t, err.Error(), secret)
+					}
+				})
+			}
+		})
 	})
 }
 
@@ -908,6 +952,28 @@ func TestGatewayClient_BatchIngest_ResponseIntegrityFailClosed(t *testing.T) {
 				},
 			},
 			wantSubstr: "duplicate record index",
+		},
+		{
+			name:    "unspecified record status fails closed",
+			records: []*clients.BatchRecord{rec1},
+			resp: &gatewayv1.BatchIngestResponse{
+				Results: []*gatewayv1.BatchRecordResult{
+					{Index: 0, Status: gatewayv1.BatchRecordStatus_BATCH_RECORD_STATUS_UNSPECIFIED},
+				},
+			},
+			wantSubstr: "unspecified status",
+		},
+		{
+			name:    "mismatched server counts fail closed",
+			records: []*clients.BatchRecord{rec1, rec2},
+			resp: &gatewayv1.BatchIngestResponse{
+				AcceptedCount: 5,
+				Results: []*gatewayv1.BatchRecordResult{
+					{Index: 0, Status: gatewayv1.BatchRecordStatus_BATCH_RECORD_STATUS_ACCEPTED},
+					{Index: 1, Status: gatewayv1.BatchRecordStatus_BATCH_RECORD_STATUS_ACCEPTED},
+				},
+			},
+			wantSubstr: "count mismatch",
 		},
 	}
 

@@ -24,29 +24,20 @@ func stripBearerPrefix(token string) string {
 	return cleaned
 }
 
-func extractSecretCandidates(secret string) []string {
-	trimmed := strings.TrimSpace(secret)
-	if trimmed == "" {
-		return nil
-	}
-	stripped := stripBearerPrefix(trimmed)
-	if stripped == "" || stripped == trimmed {
-		return []string{trimmed}
-	}
-	return []string{trimmed, stripped}
+func isSentinelOverlap(candidate string) bool {
+	return strings.Contains("bearer [redacted]", strings.ToLower(candidate))
 }
 
 func redactCredentials(msg string, secrets ...string) string {
-	redacted := redactBearer(msg)
+	redacted := msg
 	for _, secret := range secrets {
-		for _, candidate := range extractSecretCandidates(secret) {
-			if len(candidate) < 8 || strings.EqualFold(candidate, "bearer") || strings.EqualFold(candidate, "[redacted]") {
-				continue
-			}
-			redacted = strings.ReplaceAll(redacted, candidate, "[REDACTED]")
+		candidate := stripBearerPrefix(secret)
+		if len(candidate) < 8 || isSentinelOverlap(candidate) {
+			continue
 		}
+		redacted = strings.ReplaceAll(redacted, candidate, "[REDACTED]")
 	}
-	return redacted
+	return redactBearer(redacted)
 }
 
 type sanitizedContextError struct {
