@@ -2,10 +2,8 @@ package clients
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
-	"regexp"
 	"strings"
 	"time"
 
@@ -17,11 +15,7 @@ import (
 	vaultv1 "github.com/supercargo-dev/supercargo-sdk-go/gen/go/vault/v1"
 )
 
-var (
-	_ io.Closer = (*VaultClient)(nil)
-
-	bearerTokenPattern = regexp.MustCompile(`(?i)\bBearer\s+(?:\[REDACTED\]|"[^"]*"|'[^']*'|[^\s"',;\)\]]+)`)
-)
+var _ io.Closer = (*VaultClient)(nil)
 
 // VaultClient provides an idiomatic Go client for the Supercargo Vault Service.
 type VaultClient struct {
@@ -92,9 +86,9 @@ func (c *VaultClient) BatchTokenize(ctx context.Context, identityDomainURN strin
 		return []*vaultv1.EntityCascadeResult{}, nil
 	}
 
-	authCtx, err := attachAuthMetadata(ctx, c.opts)
+	authCtx, resolvedToken, err := attachAuthMetadataWithToken(ctx, c.opts)
 	if err != nil {
-		return nil, sanitizeVaultError(err)
+		return nil, sanitizeError(err, c.opts.token, resolvedToken)
 	}
 	chunkSize := c.opts.chunkSize
 	if chunkSize <= 0 {
@@ -157,18 +151,18 @@ func (c *VaultClient) BatchTokenize(ctx context.Context, identityDomainURN strin
 					select {
 					case <-ctx.Done():
 						timer.Stop()
-						return nil, sanitizeVaultError(ctx.Err())
+						return nil, sanitizeError(ctx.Err(), c.opts.token, resolvedToken)
 					case <-timer.C:
 					}
 					continue
 				}
 				break
 			}
-			return nil, fmt.Errorf("vault BatchTokenize failed: %w", sanitizeVaultError(err))
+			return nil, fmt.Errorf("vault BatchTokenize failed: %w", sanitizeError(err, c.opts.token, resolvedToken))
 		}
 
 		if !chunkSucceeded {
-			return nil, fmt.Errorf("exhausted retries in vault BatchTokenize: %w", sanitizeVaultError(lastErr))
+			return nil, fmt.Errorf("exhausted retries in vault BatchTokenize: %w", sanitizeError(lastErr, c.opts.token, resolvedToken))
 		}
 
 		allResults = append(allResults, chunkResults...)
@@ -249,40 +243,4 @@ func isValidToken(tok string) bool {
 		}
 	}
 	return true
-}
-
-func redactBearer(msg string) string {
-	return bearerTokenPattern.ReplaceAllString(msg, "Bearer [REDACTED]")
-}
-
-type sanitizedContextError struct {
-	msg   string
-	cause error
-}
-
-func (e *sanitizedContextError) Error() string { return e.msg }
-func (e *sanitizedContextError) Unwrap() error { return e.cause }
-
-func sanitizeVaultError(err error) error {
-	if err == nil {
-		return nil
-	}
-	if st, ok := status.FromError(err); ok {
-		return status.Error(st.Code(), redactBearer(st.Message()))
-	}
-	msg := redactBearer(err.Error())
-	switch {
-	case errors.Is(err, context.Canceled):
-		if err == context.Canceled {
-			return context.Canceled
-		}
-		return &sanitizedContextError{msg: msg, cause: context.Canceled}
-	case errors.Is(err, context.DeadlineExceeded):
-		if err == context.DeadlineExceeded {
-			return context.DeadlineExceeded
-		}
-		return &sanitizedContextError{msg: msg, cause: context.DeadlineExceeded}
-	default:
-		return errors.New(msg)
-	}
 }

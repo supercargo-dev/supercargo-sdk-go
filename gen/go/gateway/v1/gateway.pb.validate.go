@@ -435,3 +435,608 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = ValidationErrorValidationError{}
+
+// Validate checks the field values on BatchIngestRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *BatchIngestRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on BatchIngestRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// BatchIngestRequestMultiError, or nil if none found.
+func (m *BatchIngestRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *BatchIngestRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if !_BatchIngestRequest_Urn_Pattern.MatchString(m.GetUrn()) {
+		err := BatchIngestRequestValidationError{
+			field:  "Urn",
+			reason: "value does not match regex pattern \"^urn:supercargo:[a-z0-9-]+:[a-z0-9_-]+:[a-z0-9.-]+(:[a-z0-9.-]+)*$\"",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if l := len(m.GetRecords()); l < 1 || l > 1000 {
+		err := BatchIngestRequestValidationError{
+			field:  "Records",
+			reason: "value must contain between 1 and 1000 items, inclusive",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	for idx, item := range m.GetRecords() {
+		_, _ = idx, item
+
+		if item == nil {
+			err := BatchIngestRequestValidationError{
+				field:  fmt.Sprintf("Records[%v]", idx),
+				reason: "value is required",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, BatchIngestRequestValidationError{
+						field:  fmt.Sprintf("Records[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, BatchIngestRequestValidationError{
+						field:  fmt.Sprintf("Records[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return BatchIngestRequestValidationError{
+					field:  fmt.Sprintf("Records[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	// no validation rules for Attributes
+
+	if len(errors) > 0 {
+		return BatchIngestRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// BatchIngestRequestMultiError is an error wrapping multiple validation errors
+// returned by BatchIngestRequest.ValidateAll() if the designated constraints
+// aren't met.
+type BatchIngestRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m BatchIngestRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m BatchIngestRequestMultiError) AllErrors() []error { return m }
+
+// BatchIngestRequestValidationError is the validation error returned by
+// BatchIngestRequest.Validate if the designated constraints aren't met.
+type BatchIngestRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e BatchIngestRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e BatchIngestRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e BatchIngestRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e BatchIngestRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e BatchIngestRequestValidationError) ErrorName() string {
+	return "BatchIngestRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e BatchIngestRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sBatchIngestRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = BatchIngestRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = BatchIngestRequestValidationError{}
+
+var _BatchIngestRequest_Urn_Pattern = regexp.MustCompile("^urn:supercargo:[a-z0-9-]+:[a-z0-9_-]+:[a-z0-9.-]+(:[a-z0-9.-]+)*$")
+
+// Validate checks the field values on BatchIngestRecord with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *BatchIngestRecord) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on BatchIngestRecord with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// BatchIngestRecordMultiError, or nil if none found.
+func (m *BatchIngestRecord) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *BatchIngestRecord) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if m.GetData() == nil {
+		err := BatchIngestRecordValidationError{
+			field:  "Data",
+			reason: "value is required",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if all {
+		switch v := interface{}(m.GetData()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, BatchIngestRecordValidationError{
+					field:  "Data",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, BatchIngestRecordValidationError{
+					field:  "Data",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetData()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return BatchIngestRecordValidationError{
+				field:  "Data",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	// no validation rules for Attributes
+
+	if len(errors) > 0 {
+		return BatchIngestRecordMultiError(errors)
+	}
+
+	return nil
+}
+
+// BatchIngestRecordMultiError is an error wrapping multiple validation errors
+// returned by BatchIngestRecord.ValidateAll() if the designated constraints
+// aren't met.
+type BatchIngestRecordMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m BatchIngestRecordMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m BatchIngestRecordMultiError) AllErrors() []error { return m }
+
+// BatchIngestRecordValidationError is the validation error returned by
+// BatchIngestRecord.Validate if the designated constraints aren't met.
+type BatchIngestRecordValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e BatchIngestRecordValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e BatchIngestRecordValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e BatchIngestRecordValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e BatchIngestRecordValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e BatchIngestRecordValidationError) ErrorName() string {
+	return "BatchIngestRecordValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e BatchIngestRecordValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sBatchIngestRecord.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = BatchIngestRecordValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = BatchIngestRecordValidationError{}
+
+// Validate checks the field values on BatchRecordResult with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *BatchRecordResult) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on BatchRecordResult with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// BatchRecordResultMultiError, or nil if none found.
+func (m *BatchRecordResult) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *BatchRecordResult) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Index
+
+	// no validation rules for Status
+
+	// no validation rules for MessageId
+
+	for idx, item := range m.GetValidationErrors() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, BatchRecordResultValidationError{
+						field:  fmt.Sprintf("ValidationErrors[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, BatchRecordResultValidationError{
+						field:  fmt.Sprintf("ValidationErrors[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return BatchRecordResultValidationError{
+					field:  fmt.Sprintf("ValidationErrors[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if len(errors) > 0 {
+		return BatchRecordResultMultiError(errors)
+	}
+
+	return nil
+}
+
+// BatchRecordResultMultiError is an error wrapping multiple validation errors
+// returned by BatchRecordResult.ValidateAll() if the designated constraints
+// aren't met.
+type BatchRecordResultMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m BatchRecordResultMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m BatchRecordResultMultiError) AllErrors() []error { return m }
+
+// BatchRecordResultValidationError is the validation error returned by
+// BatchRecordResult.Validate if the designated constraints aren't met.
+type BatchRecordResultValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e BatchRecordResultValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e BatchRecordResultValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e BatchRecordResultValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e BatchRecordResultValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e BatchRecordResultValidationError) ErrorName() string {
+	return "BatchRecordResultValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e BatchRecordResultValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sBatchRecordResult.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = BatchRecordResultValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = BatchRecordResultValidationError{}
+
+// Validate checks the field values on BatchIngestResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *BatchIngestResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on BatchIngestResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// BatchIngestResponseMultiError, or nil if none found.
+func (m *BatchIngestResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *BatchIngestResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Success
+
+	// no validation rules for AcceptedCount
+
+	// no validation rules for QuarantinedCount
+
+	// no validation rules for RejectedCount
+
+	for idx, item := range m.GetResults() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, BatchIngestResponseValidationError{
+						field:  fmt.Sprintf("Results[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, BatchIngestResponseValidationError{
+						field:  fmt.Sprintf("Results[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return BatchIngestResponseValidationError{
+					field:  fmt.Sprintf("Results[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	// no validation rules for TraceId
+
+	if len(errors) > 0 {
+		return BatchIngestResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// BatchIngestResponseMultiError is an error wrapping multiple validation
+// errors returned by BatchIngestResponse.ValidateAll() if the designated
+// constraints aren't met.
+type BatchIngestResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m BatchIngestResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m BatchIngestResponseMultiError) AllErrors() []error { return m }
+
+// BatchIngestResponseValidationError is the validation error returned by
+// BatchIngestResponse.Validate if the designated constraints aren't met.
+type BatchIngestResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e BatchIngestResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e BatchIngestResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e BatchIngestResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e BatchIngestResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e BatchIngestResponseValidationError) ErrorName() string {
+	return "BatchIngestResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e BatchIngestResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sBatchIngestResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = BatchIngestResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = BatchIngestResponseValidationError{}

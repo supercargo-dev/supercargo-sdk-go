@@ -19,7 +19,8 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	GatewayService_Ingest_FullMethodName = "/gateway.v1.GatewayService/Ingest"
+	GatewayService_Ingest_FullMethodName      = "/gateway.v1.GatewayService/Ingest"
+	GatewayService_BatchIngest_FullMethodName = "/gateway.v1.GatewayService/BatchIngest"
 )
 
 // GatewayServiceClient is the client API for GatewayService service.
@@ -28,6 +29,8 @@ const (
 type GatewayServiceClient interface {
 	// Ingests a single data record, validates it, encrypts PII, and publishes it.
 	Ingest(ctx context.Context, in *IngestRequest, opts ...grpc.CallOption) (*IngestResponse, error)
+	// Ingests a batch of up to 1,000 data records sharing a contract URN.
+	BatchIngest(ctx context.Context, in *BatchIngestRequest, opts ...grpc.CallOption) (*BatchIngestResponse, error)
 }
 
 type gatewayServiceClient struct {
@@ -48,12 +51,24 @@ func (c *gatewayServiceClient) Ingest(ctx context.Context, in *IngestRequest, op
 	return out, nil
 }
 
+func (c *gatewayServiceClient) BatchIngest(ctx context.Context, in *BatchIngestRequest, opts ...grpc.CallOption) (*BatchIngestResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BatchIngestResponse)
+	err := c.cc.Invoke(ctx, GatewayService_BatchIngest_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // GatewayServiceServer is the server API for GatewayService service.
 // All implementations must embed UnimplementedGatewayServiceServer
 // for forward compatibility.
 type GatewayServiceServer interface {
 	// Ingests a single data record, validates it, encrypts PII, and publishes it.
 	Ingest(context.Context, *IngestRequest) (*IngestResponse, error)
+	// Ingests a batch of up to 1,000 data records sharing a contract URN.
+	BatchIngest(context.Context, *BatchIngestRequest) (*BatchIngestResponse, error)
 	mustEmbedUnimplementedGatewayServiceServer()
 }
 
@@ -66,6 +81,9 @@ type UnimplementedGatewayServiceServer struct{}
 
 func (UnimplementedGatewayServiceServer) Ingest(context.Context, *IngestRequest) (*IngestResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Ingest not implemented")
+}
+func (UnimplementedGatewayServiceServer) BatchIngest(context.Context, *BatchIngestRequest) (*BatchIngestResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BatchIngest not implemented")
 }
 func (UnimplementedGatewayServiceServer) mustEmbedUnimplementedGatewayServiceServer() {}
 func (UnimplementedGatewayServiceServer) testEmbeddedByValue()                        {}
@@ -106,6 +124,24 @@ func _GatewayService_Ingest_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _GatewayService_BatchIngest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BatchIngestRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GatewayServiceServer).BatchIngest(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: GatewayService_BatchIngest_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GatewayServiceServer).BatchIngest(ctx, req.(*BatchIngestRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // GatewayService_ServiceDesc is the grpc.ServiceDesc for GatewayService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -116,6 +152,10 @@ var GatewayService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Ingest",
 			Handler:    _GatewayService_Ingest_Handler,
+		},
+		{
+			MethodName: "BatchIngest",
+			Handler:    _GatewayService_BatchIngest_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
