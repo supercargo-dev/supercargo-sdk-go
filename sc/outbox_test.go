@@ -6,6 +6,7 @@ import (
 	"math"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -1586,4 +1587,56 @@ func TestOutboxValidationMode_EnvToggleAndPrecedence(t *testing.T) {
 		_, err = invalidEnv.MarshalPayload(sc.WithValidationMode(sc.OutboxValidationStrict))
 		require.Error(t, err)
 	})
+}
+
+func TestValidate_ConcurrentTimeStructAndUnexportedState_NoRace(t *testing.T) {
+	t.Parallel()
+
+	type internalState struct {
+		mu    sync.Mutex
+		count int
+	}
+	type contractWithTimeAndInternalState struct {
+		_         struct{}      `supercargo.contract:"urn=urn:supercargo:hub:contract:concurrent-time,version=1.0.0"`
+		ID        string        `json:"id" supercargo.field:"primary_key,not_empty"`
+		CreatedAt time.Time     `json:"created_at"`
+		state     internalState // unexported struct mutated concurrently; must not be crawled by sc.Validate
+	}
+
+	rec := &contractWithTimeAndInternalState{
+		ID:        "rec-1",
+		CreatedAt: pinnedOutboxTime.In(time.Local),
+	}
+
+	var wg sync.WaitGroup
+	wg.Add(3)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 100; i++ {
+			rec.state.mu.Lock()
+			rec.state.count = i
+			rec.state.mu.Unlock()
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 100; i++ {
+			require.NoError(t, sc.Validate(rec))
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 100; i++ {
+			env := &sc.OutboxEnvelope{
+				EventID:     "evt-race-1",
+				ContractURN: "urn:supercargo:hub:contract:concurrent-time:1.0.0",
+				Op:          sc.OutboxOpCreate,
+				Sequence:    int64(i),
+				OccurredAt:  "2026-12-08T05:00:00Z",
+				Payload:     rec,
+			}
+			require.NoError(t, sc.ValidateOutboxEnvelope(env))
+		}
+	}()
+	wg.Wait()
 }

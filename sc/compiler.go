@@ -7,8 +7,11 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
+
+var timeStructType = reflect.TypeOf(time.Time{})
 
 // Compile inspects the given struct or type, compiles its validation checks and contract metadata,
 // and returns the Validator. It supports passing either an instance (struct or pointer to struct)
@@ -118,10 +121,8 @@ func buildValidator(typ reflect.Type, progRules []Rule, compiling map[reflect.Ty
 						return err
 					}
 				}
-			} else {
-				if containsStruct(f.Type) {
-					structFieldsToRecurse = append(structFieldsToRecurse, currentIndex)
-				}
+			} else if f.IsExported() && containsStruct(f.Type) {
+				structFieldsToRecurse = append(structFieldsToRecurse, currentIndex)
 			}
 		}
 		return nil
@@ -267,6 +268,9 @@ func containsStruct(t reflect.Type) bool {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
+	if t == timeStructType {
+		return false
+	}
 	if t.Kind() == reflect.Struct {
 		return true
 	}
@@ -274,6 +278,9 @@ func containsStruct(t reflect.Type) bool {
 		elem := t.Elem()
 		for elem.Kind() == reflect.Pointer {
 			elem = elem.Elem()
+		}
+		if elem == timeStructType {
+			return false
 		}
 		if elem.Kind() == reflect.Struct {
 			return true
