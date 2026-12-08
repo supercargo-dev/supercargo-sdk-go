@@ -37,8 +37,9 @@ func FuzzValidateOutboxEnvelope(f *testing.F) {
 		"",
 	)
 
-	const bearerSecret = "fuzzsecret987654"
-	const rawMarker = "RAW_SECRET_PAYLOAD_VALUE"
+	const fuzzAuthMarker = "fuzzcred987654"
+	const rawPayloadMarker = "RAW_PAYLOAD_MARKER"
+	const authPrefix = "Bearer "
 
 	f.Fuzz(func(t *testing.T, eventID, urn, op string, seq int64, occurredAt, rawPayload, traceparent string) {
 		env := &sc.OutboxEnvelope{
@@ -57,22 +58,22 @@ func FuzzValidateOutboxEnvelope(f *testing.F) {
 			}
 		}
 
-		// Verify Bearer secret redaction on header error paths
+		// Verify auth-header token redaction on header error paths
 		bearerEnv := &sc.OutboxEnvelope{
 			EventID:     "evt-bearer",
-			ContractURN: "Bearer " + bearerSecret + " " + urn,
-			Op:          sc.OutboxOp("Bearer " + bearerSecret),
+			ContractURN: authPrefix + fuzzAuthMarker + " " + urn,
+			Op:          sc.OutboxOp(authPrefix + fuzzAuthMarker),
 			Sequence:    0,
 			OccurredAt:  occurredAt,
-			Payload:     json.RawMessage(`{"secret":"` + rawMarker + `"}` + rawPayload),
-			Traceparent: "Bearer " + bearerSecret,
+			Payload:     json.RawMessage(`{"data":"` + rawPayloadMarker + `"}` + rawPayload),
+			Traceparent: authPrefix + fuzzAuthMarker,
 		}
 		if bErr := sc.ValidateOutboxEnvelope(bearerEnv); bErr != nil {
 			msg := bErr.Error()
-			if strings.Contains(msg, bearerSecret) {
-				t.Fatalf("bearer secret leaked in error: %s", msg)
+			if strings.Contains(msg, fuzzAuthMarker) {
+				t.Fatalf("auth-header token leaked in error: %s", msg)
 			}
-			if strings.Contains(msg, rawMarker) {
+			if strings.Contains(msg, rawPayloadMarker) {
 				t.Fatalf("raw payload marker leaked in error: %s", msg)
 			}
 		}

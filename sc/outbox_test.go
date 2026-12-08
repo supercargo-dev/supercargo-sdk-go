@@ -1082,8 +1082,8 @@ func TestOutbox_Redaction_WrappedChainAndDirectValidatePreserved(t *testing.T) {
 
 	t.Run("map_key_bearer_scrubbed_for_pii_and_non_pii_inner_failures", func(t *testing.T) {
 		t.Parallel()
-		mapSecret := "secret-map-" + "key-999"
-		mapKey := "Bearer " + mapSecret
+		mapKeyMarker := "map-cred-" + "key-999"
+		mapKey := "Bearer " + mapKeyMarker
 
 		cases := []struct {
 			name    string
@@ -1130,9 +1130,9 @@ func TestOutbox_Redaction_WrappedChainAndDirectValidatePreserved(t *testing.T) {
 				var outerErr *sc.ValidationError
 				require.ErrorAs(t, err, &outerErr)
 				assert.Contains(t, outerErr.Field, "Bearer [REDACTED]")
-				assert.NotContains(t, outerErr.Field, mapSecret)
+				assert.NotContains(t, outerErr.Field, mapKeyMarker)
 				assert.Contains(t, err.Error(), "Bearer [REDACTED]")
-				assert.NotContains(t, err.Error(), mapSecret)
+				assert.NotContains(t, err.Error(), mapKeyMarker)
 
 				var innerErr *sc.ValidationError
 				require.ErrorAs(t, errors.Unwrap(outerErr), &innerErr)
