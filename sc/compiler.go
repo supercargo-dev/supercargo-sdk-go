@@ -4,10 +4,14 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
+
+var timeStructType = reflect.TypeOf(time.Time{})
 
 // Compile inspects the given struct or type, compiles its validation checks and contract metadata,
 // and returns the Validator. It supports passing either an instance (struct or pointer to struct)
@@ -25,8 +29,10 @@ func Compile(target any) (*Validator, error) {
 
 func buildValidator(typ reflect.Type, progRules []Rule, compiling map[reflect.Type]*Validator) (*Validator, error) {
 	v := &Validator{
-		typ:      typ,
-		metadata: make(map[string]FieldMetadata),
+		typ:          typ,
+		fieldIndices: make(map[string][]int),
+		jsonNames:    make(map[string]string),
+		metadata:     make(map[string]FieldMetadata),
 	}
 	// we must add 'v' to compiling right away so recursive calls find it
 	compiling[typ] = v
@@ -93,6 +99,13 @@ func buildValidator(typ reflect.Type, progRules []Rule, compiling map[reflect.Ty
 			// Prevent shadowing (only register the shallowest field)
 			if _, exists := fieldsByName[f.Name]; !exists {
 				fieldsByName[f.Name] = currentIndex
+				v.fieldIndices[f.Name] = currentIndex
+				if jsonTag := f.Tag.Get("json"); jsonTag != "" {
+					jsonName := strings.Split(jsonTag, ",")[0]
+					if jsonName != "" && jsonName != "-" {
+						v.jsonNames[f.Name] = jsonName
+					}
+				}
 				if tagRule != nil {
 					ruleMap[f.Name] = tagRule
 				}
@@ -108,10 +121,8 @@ func buildValidator(typ reflect.Type, progRules []Rule, compiling map[reflect.Ty
 						return err
 					}
 				}
-			} else {
-				if containsStruct(f.Type) {
-					structFieldsToRecurse = append(structFieldsToRecurse, currentIndex)
-				}
+			} else if f.IsExported() && containsStruct(f.Type) {
+				structFieldsToRecurse = append(structFieldsToRecurse, currentIndex)
 			}
 		}
 		return nil
@@ -181,7 +192,14 @@ func buildValidator(typ reflect.Type, progRules []Rule, compiling map[reflect.Ty
 		}
 	}
 
-	for _, fRule := range ruleMap {
+	ruleNames := make([]string, 0, len(ruleMap))
+	for name := range ruleMap {
+		ruleNames = append(ruleNames, name)
+	}
+	sort.Strings(ruleNames)
+
+	for _, name := range ruleNames {
+		fRule := ruleMap[name]
 		idx, ok := fieldsByName[fRule.fieldName]
 		if !ok {
 			return nil, fmt.Errorf("supercargo: rule defined for unknown field %q on type %q", fRule.fieldName, typ.Name())
@@ -217,6 +235,9 @@ func buildValidator(typ reflect.Type, progRules []Rule, compiling map[reflect.Ty
 		}
 		if closure != nil {
 			v.checks = append(v.checks, closure)
+			if fRule.isPrimaryKey != nil && *fRule.isPrimaryKey {
+				v.pkChecks = append(v.pkChecks, closure)
+			}
 		}
 	}
 
@@ -247,6 +268,9 @@ func containsStruct(t reflect.Type) bool {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
+	if t == timeStructType {
+		return false
+	}
 	if t.Kind() == reflect.Struct {
 		return true
 	}
@@ -254,6 +278,9 @@ func containsStruct(t reflect.Type) bool {
 		elem := t.Elem()
 		for elem.Kind() == reflect.Pointer {
 			elem = elem.Elem()
+		}
+		if elem == timeStructType {
+			return false
 		}
 		if elem.Kind() == reflect.Struct {
 			return true

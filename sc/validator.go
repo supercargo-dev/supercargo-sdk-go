@@ -7,10 +7,13 @@ import (
 
 // Validator holds the precompiled rules for a struct type.
 type Validator struct {
-	typ      reflect.Type
-	checks   []func(reflect.Value, *ptrStack) error
-	metadata map[string]FieldMetadata
-	contract ContractMetadata
+	typ          reflect.Type
+	checks       []func(reflect.Value, *ptrStack) error
+	pkChecks     []func(reflect.Value, *ptrStack) error
+	fieldIndices map[string][]int
+	jsonNames    map[string]string
+	metadata     map[string]FieldMetadata
+	contract     ContractMetadata
 }
 
 // Contract returns the extracted contract-level metadata.
