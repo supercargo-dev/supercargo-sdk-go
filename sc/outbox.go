@@ -81,6 +81,7 @@ var (
 
 const (
 	outboxMaxURNSegmentBytes = 128
+	outboxMaxDerefDepth      = 32
 	outboxAllZeroTraceID     = "00000000000000000000000000000000"
 	outboxAllZeroParentID    = "0000000000000000"
 )
@@ -461,8 +462,13 @@ func validateOutboxPayload(env *OutboxEnvelope, modelV *Validator) error {
 	if err != nil {
 		return err
 	}
-	if _, err := parseJSONObjectBytes(raw); err != nil {
-		return err
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return &ValidationError{
+			Field:      "payload",
+			Constraint: "jsonObject",
+			Reason:     "payload must be a single JSON object: [REDACTED PAYLOAD]",
+		}
 	}
 
 	v, err := Compile(val.Type())
@@ -632,16 +638,28 @@ func validatePrimaryKeyFieldPresent(val reflect.Value, idx []int, fieldName stri
 		curr = curr.Field(i)
 	}
 
-	curr, _, isCycle := derefAndCheckCycle(curr, visited)
-	if isCycle || !curr.IsValid() || (curr.Kind() == reflect.Pointer && curr.IsNil()) {
-		return &ValidationError{
-			Field:      fieldName,
-			Constraint: "primaryKey",
-			Reason:     fmt.Sprintf("primary key field %q cannot be nil on delete", fieldName),
-			IsPII:      isPII,
+	for depth := 0; curr.Kind() == reflect.Pointer || curr.Kind() == reflect.Interface; depth++ {
+		if depth >= outboxMaxDerefDepth {
+			return &ValidationError{
+				Field:      fieldName,
+				Constraint: "primaryKey",
+				Reason:     fmt.Sprintf("primary key field %q dereference depth limit exceeded", fieldName),
+				IsPII:      isPII,
+			}
 		}
-	}
-	if curr.Kind() == reflect.Interface {
+		if curr.Kind() == reflect.Pointer {
+			var isCycle bool
+			curr, visited, isCycle = derefAndCheckCycle(curr, visited)
+			if isCycle || !curr.IsValid() || (curr.Kind() == reflect.Pointer && curr.IsNil()) {
+				return &ValidationError{
+					Field:      fieldName,
+					Constraint: "primaryKey",
+					Reason:     fmt.Sprintf("primary key field %q cannot be nil on delete", fieldName),
+					IsPII:      isPII,
+				}
+			}
+			continue
+		}
 		if curr.IsNil() {
 			return &ValidationError{
 				Field:      fieldName,
@@ -651,6 +669,14 @@ func validatePrimaryKeyFieldPresent(val reflect.Value, idx []int, fieldName stri
 			}
 		}
 		curr = curr.Elem()
+	}
+	if !curr.IsValid() {
+		return &ValidationError{
+			Field:      fieldName,
+			Constraint: "primaryKey",
+			Reason:     fmt.Sprintf("primary key field %q cannot be nil on delete", fieldName),
+			IsPII:      isPII,
+		}
 	}
 
 	switch curr.Kind() {
@@ -673,12 +699,20 @@ func validatePrimaryKeyFieldPresent(val reflect.Value, idx []int, fieldName stri
 			}
 		}
 	case reflect.Struct:
-		if curr.Type() == reflect.TypeOf(time.Time{}) && curr.Interface().(time.Time).IsZero() {
-			return &ValidationError{
-				Field:      fieldName,
-				Constraint: "primaryKey",
-				Reason:     fmt.Sprintf("primary key field %q cannot be zero time on delete", fieldName),
-				IsPII:      isPII,
+		if curr.Type() == reflect.TypeOf(time.Time{}) {
+			var isZeroTime bool
+			if curr.CanInterface() {
+				isZeroTime = curr.Interface().(time.Time).IsZero()
+			} else {
+				isZeroTime = curr.IsZero()
+			}
+			if isZeroTime {
+				return &ValidationError{
+					Field:      fieldName,
+					Constraint: "primaryKey",
+					Reason:     fmt.Sprintf("primary key field %q cannot be zero time on delete", fieldName),
+					IsPII:      isPII,
+				}
 			}
 		}
 	}
@@ -687,13 +721,12 @@ func validatePrimaryKeyFieldPresent(val reflect.Value, idx []int, fieldName stri
 }
 
 func derefOutboxPayload(payload any) (reflect.Value, bool, error) {
-	const maxDerefDepth = 32
 	val := reflect.ValueOf(payload)
 	for depth := 0; val.Kind() == reflect.Pointer || val.Kind() == reflect.Interface; depth++ {
 		if val.IsNil() {
 			return reflect.Value{}, true, nil
 		}
-		if depth >= maxDerefDepth {
+		if depth >= outboxMaxDerefDepth {
 			return reflect.Value{}, false, &ValidationError{
 				Field:      "payload",
 				Constraint: "depth",
@@ -799,7 +832,7 @@ func sanitizeSingleValidationError(v *ValidationError) *ValidationError {
 			cleanErr = sanitizeValidationError(v.Err)
 		}
 		return &ValidationError{
-			Field:      v.Field,
+			Field:      scrubOutboxBearer(v.Field),
 			Constraint: v.Constraint,
 			Reason:     scrubOutboxBearer(v.Reason),
 			Value:      nil,
@@ -830,7 +863,7 @@ func sanitizeSingleValidationError(v *ValidationError) *ValidationError {
 	}
 
 	return &ValidationError{
-		Field:      v.Field,
+		Field:      scrubOutboxBearer(v.Field),
 		Constraint: v.Constraint,
 		Reason:     scrubOutboxBearer(v.Reason),
 		Value:      cleanVal,

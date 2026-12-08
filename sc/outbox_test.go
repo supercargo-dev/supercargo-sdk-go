@@ -324,6 +324,7 @@ func TestValidateOutboxEnvelope_PayloadShapesAndContract(t *testing.T) {
 	rejectCases := []struct {
 		name       string
 		env        *sc.OutboxEnvelope
+		opts       []sc.OutboxOption
 		wantField  string
 		wantConstr string
 	}{
@@ -382,6 +383,38 @@ func TestValidateOutboxEnvelope_PayloadShapesAndContract(t *testing.T) {
 			wantConstr: "jsonObject",
 		},
 		{
+			name:       "json_scalar_string_rejected",
+			env:        newEnv(sc.OutboxOpCreate, "urn:supercargo:hub:contract:outbox-order:1.0.0", json.RawMessage(`"str"`)),
+			wantField:  "payload",
+			wantConstr: "jsonObject",
+		},
+		{
+			name:       "json_scalar_number_rejected",
+			env:        newEnv(sc.OutboxOpCreate, "urn:supercargo:hub:contract:outbox-order:1.0.0", json.RawMessage(`123`)),
+			wantField:  "payload",
+			wantConstr: "jsonObject",
+		},
+		{
+			name:       "json_scalar_bool_rejected",
+			env:        newEnv(sc.OutboxOpCreate, "urn:supercargo:hub:contract:outbox-order:1.0.0", json.RawMessage(`true`)),
+			wantField:  "payload",
+			wantConstr: "jsonObject",
+		},
+		{
+			name:       "with_contract_model_urn_mismatch",
+			env:        newEnv(sc.OutboxOpCreate, "urn:supercargo:hub:contract:other-order:1.0.0", json.RawMessage(`{"order_id":"ord-1"}`)),
+			opts:       []sc.OutboxOption{sc.WithContractModel((*outboxOrderPayload)(nil))},
+			wantField:  "contract_urn",
+			wantConstr: "urn",
+		},
+		{
+			name:       "with_contract_model_time_time_rejected",
+			env:        newEnv(sc.OutboxOpCreate, "urn:supercargo:hub:contract:outbox-order:1.0.0", json.RawMessage(`{"order_id":"ord-1"}`)),
+			opts:       []sc.OutboxOption{sc.WithContractModel((*time.Time)(nil))},
+			wantField:  "payload",
+			wantConstr: "contract",
+		},
+		{
 			name:       "json_trailing_tokens_rejected",
 			env:        newEnv(sc.OutboxOpCreate, "urn:supercargo:hub:contract:outbox-order:1.0.0", json.RawMessage(`{"a":1}{"b":2}`)),
 			wantField:  "payload",
@@ -422,7 +455,7 @@ func TestValidateOutboxEnvelope_PayloadShapesAndContract(t *testing.T) {
 		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			err := sc.ValidateOutboxEnvelope(tc.env)
+			err := sc.ValidateOutboxEnvelope(tc.env, tc.opts...)
 			require.Error(t, err)
 			var valErr *sc.ValidationError
 			require.ErrorAs(t, err, &valErr)
@@ -522,7 +555,7 @@ func TestOutbox_Redaction_PIIAndBearerChain(t *testing.T) {
 
 	t.Run("pii_field_redacted", func(t *testing.T) {
 		t.Parallel()
-		secretEmail := "sensitive-person@secret-domain.test"
+		secretEmail := "sensitive-person-at-secret-domain"
 		env := &sc.OutboxEnvelope{
 			EventID:     "evt-1",
 			ContractURN: "urn:supercargo:hub:contract:outbox-order:1.0.0",
@@ -531,13 +564,8 @@ func TestOutbox_Redaction_PIIAndBearerChain(t *testing.T) {
 			OccurredAt:  "2026-12-08T05:00:00Z",
 			Payload: outboxOrderPayload{
 				OrderID:       "ord-1",
-				CustomerEmail: secretEmail + "-invalid-no-dot",
+				CustomerEmail: secretEmail,
 			},
-		}
-		// Force pattern failure without dot
-		env.Payload = outboxOrderPayload{
-			OrderID:       "ord-1",
-			CustomerEmail: "sensitive-person-at-secret-domain",
 		}
 		err := sc.ValidateOutboxEnvelope(env)
 		require.Error(t, err)
@@ -620,6 +648,11 @@ type ptrAndSlicePKModel struct {
 	Tags []string `json:"tags" supercargo.field:"primary_key"`
 }
 
+type interfacePKModel struct {
+	_   struct{} `supercargo.contract:"urn=urn:supercargo:hub:contract:iface-pk,version=1.0.0"`
+	Key any      `json:"key" supercargo.field:"primary_key"`
+}
+
 type noPKModel struct {
 	_    struct{} `supercargo.contract:"urn=urn:supercargo:hub:contract:no-pk,version=1.0.0"`
 	Name string   `json:"name" supercargo.field:"not_empty"`
@@ -641,6 +674,12 @@ type nestedOrderBatch struct {
 	_     struct{}          `supercargo.contract:"urn=urn:supercargo:hub:contract:order-batch,version=1.0.0"`
 	ID    string            `json:"id" supercargo.field:"primary_key,not_empty"`
 	Lines []nestedOrderLine `json:"lines"`
+}
+
+type nestedMapOrderBatch struct {
+	_        struct{}                   `supercargo.contract:"urn=urn:supercargo:hub:contract:order-map-batch,version=1.0.0"`
+	ID       string                     `json:"id" supercargo.field:"primary_key,not_empty"`
+	LineByID map[string]nestedOrderLine `json:"line_by_id"`
 }
 
 type canonicalTypesStruct struct {
@@ -770,6 +809,45 @@ func TestValidateOutboxEnvelope_DeletePrimaryKeys(t *testing.T) {
 		require.NoError(t, sc.ValidateOutboxEnvelope(newDeleteEnv(
 			"urn:supercargo:hub:contract:ptr-pk:1.0.0",
 			ptrAndSlicePKModel{Key: &key, Tags: []string{"a"}},
+		)))
+	})
+
+	t.Run("interface_wrapped_nil_or_empty_pointer_pk_rejected", func(t *testing.T) {
+		t.Parallel()
+		errNilIface := sc.ValidateOutboxEnvelope(newDeleteEnv(
+			"urn:supercargo:hub:contract:iface-pk:1.0.0",
+			interfacePKModel{Key: nil},
+		))
+		require.Error(t, errNilIface)
+		var valErr *sc.ValidationError
+		require.ErrorAs(t, errNilIface, &valErr)
+		assert.Equal(t, "Key", valErr.Field)
+		assert.Equal(t, "primaryKey", valErr.Constraint)
+
+		var typedNil *string
+		errTypedNil := sc.ValidateOutboxEnvelope(newDeleteEnv(
+			"urn:supercargo:hub:contract:iface-pk:1.0.0",
+			interfacePKModel{Key: typedNil},
+		))
+		require.Error(t, errTypedNil)
+		require.ErrorAs(t, errTypedNil, &valErr)
+		assert.Equal(t, "Key", valErr.Field)
+		assert.Equal(t, "primaryKey", valErr.Constraint)
+
+		emptyStr := ""
+		errEmptyPtr := sc.ValidateOutboxEnvelope(newDeleteEnv(
+			"urn:supercargo:hub:contract:iface-pk:1.0.0",
+			interfacePKModel{Key: &emptyStr},
+		))
+		require.Error(t, errEmptyPtr)
+		require.ErrorAs(t, errEmptyPtr, &valErr)
+		assert.Equal(t, "Key", valErr.Field)
+		assert.Equal(t, "primaryKey", valErr.Constraint)
+
+		validKey := "iface-pk-1"
+		require.NoError(t, sc.ValidateOutboxEnvelope(newDeleteEnv(
+			"urn:supercargo:hub:contract:iface-pk:1.0.0",
+			interfacePKModel{Key: &validKey},
 		)))
 	})
 
@@ -1001,6 +1079,67 @@ func TestOutbox_Redaction_WrappedChainAndDirectValidatePreserved(t *testing.T) {
 	directErr := sc.Validate(batch)
 	require.Error(t, directErr)
 	assert.Contains(t, directErr.Error(), secretTok)
+
+	t.Run("map_key_bearer_scrubbed_for_pii_and_non_pii_inner_failures", func(t *testing.T) {
+		t.Parallel()
+		mapSecret := "secret-map-" + "key-999"
+		mapKey := "Bearer " + mapSecret
+
+		cases := []struct {
+			name    string
+			line    nestedOrderLine
+			wantPII bool
+		}{
+			{
+				name: "non_pii_inner_failure",
+				line: nestedOrderLine{
+					LineID:    "", // violates not_empty
+					Note:      "ok",
+					AgentMail: "valid@example.com",
+				},
+				wantPII: false,
+			},
+			{
+				name: "pii_inner_failure",
+				line: nestedOrderLine{
+					LineID:    "line-1",
+					Note:      "ok",
+					AgentMail: "invalid-email-no-at-or-dot",
+				},
+				wantPII: true,
+			},
+		}
+
+		for _, tc := range cases {
+			tc := tc
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+				env := &sc.OutboxEnvelope{
+					EventID:     "evt-map-key",
+					ContractURN: "urn:supercargo:hub:contract:order-map-batch:1.0.0",
+					Op:          sc.OutboxOpCreate,
+					Sequence:    1,
+					OccurredAt:  "2026-12-08T05:00:00Z",
+					Payload: nestedMapOrderBatch{
+						ID:       "batch-map-1",
+						LineByID: map[string]nestedOrderLine{mapKey: tc.line},
+					},
+				}
+				err := sc.ValidateOutboxEnvelope(env)
+				require.Error(t, err)
+				var outerErr *sc.ValidationError
+				require.ErrorAs(t, err, &outerErr)
+				assert.Contains(t, outerErr.Field, "Bearer [REDACTED]")
+				assert.NotContains(t, outerErr.Field, mapSecret)
+				assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+				assert.NotContains(t, err.Error(), mapSecret)
+
+				var innerErr *sc.ValidationError
+				require.ErrorAs(t, errors.Unwrap(outerErr), &innerErr)
+				assert.Equal(t, tc.wantPII, innerErr.IsPII)
+			})
+		}
+	})
 }
 
 func TestOutbox_CanonicalTypeMatrix(t *testing.T) {
