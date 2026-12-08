@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -580,4 +581,498 @@ func TestOutbox_Redaction_PIIAndBearerChain(t *testing.T) {
 		assert.NotContains(t, errMap.Error(), secretTok)
 		assert.NotContains(t, errMap.Error(), "secret_key")
 	})
+}
+
+type embeddedPKBase struct {
+	TenantID string `json:"tenant_id,omitempty" supercargo.field:"primary_key,not_empty"`
+}
+
+type compositeDeleteOrder struct {
+	_ struct{} `supercargo.contract:"urn=urn:supercargo:hub:contract:composite-order,version=1.0.0"`
+	embeddedPKBase
+	OrderID       string `json:"order_id,omitempty" supercargo.field:"primary_key,min_length=3"`
+	CustomerEmail string `json:"customer_email" supercargo.field:"pii=true,not_empty"`
+	TotalCents    int64  `json:"total_cents" supercargo.field:"gt=0"`
+	IgnoredTag    string `json:"-" supercargo.field:"max_length=10"`
+}
+
+type intPKZeroAllowed struct {
+	_    struct{} `supercargo.contract:"urn=urn:supercargo:hub:contract:int-pk,version=1.0.0"`
+	ID   int64    `json:"id" supercargo.field:"primary_key"`
+	Name string   `json:"name" supercargo.field:"not_empty"`
+}
+
+type intPKPositiveRequired struct {
+	_    struct{} `supercargo.contract:"urn=urn:supercargo:hub:contract:int-pk-pos,version=1.0.0"`
+	ID   int64    `json:"id" supercargo.field:"primary_key,gt=0"`
+	Name string   `json:"name" supercargo.field:"not_empty"`
+}
+
+type timePKModel struct {
+	_         struct{}  `supercargo.contract:"urn=urn:supercargo:hub:contract:time-pk,version=1.0.0"`
+	BucketAt  time.Time `json:"bucket_at" supercargo.field:"primary_key"`
+	PayloadID string    `json:"payload_id" supercargo.field:"not_empty"`
+}
+
+type ptrAndSlicePKModel struct {
+	_    struct{} `supercargo.contract:"urn=urn:supercargo:hub:contract:ptr-pk,version=1.0.0"`
+	Key  *string  `json:"key" supercargo.field:"primary_key"`
+	Tags []string `json:"tags" supercargo.field:"primary_key"`
+}
+
+type noPKModel struct {
+	_    struct{} `supercargo.contract:"urn=urn:supercargo:hub:contract:no-pk,version=1.0.0"`
+	Name string   `json:"name" supercargo.field:"not_empty"`
+}
+
+type piiPKModel struct {
+	_        struct{} `supercargo.contract:"urn=urn:supercargo:hub:contract:pii-pk,version=1.0.0"`
+	SecretID string   `json:"secret_id" supercargo.field:"primary_key,pii=true,min_length=4"`
+	Label    string   `json:"label" supercargo.field:"not_empty"`
+}
+
+type nestedOrderLine struct {
+	LineID    string `json:"line_id" supercargo.field:"not_empty"`
+	Note      string `json:"note" supercargo.field:"max_length=5"`
+	AgentMail string `json:"agent_mail" supercargo.field:"pii=true,pattern=^[^@]+@[^@]+\\.[^@]+$"`
+}
+
+type nestedOrderBatch struct {
+	_     struct{}          `supercargo.contract:"urn=urn:supercargo:hub:contract:order-batch,version=1.0.0"`
+	ID    string            `json:"id" supercargo.field:"primary_key,not_empty"`
+	Lines []nestedOrderLine `json:"lines"`
+}
+
+type canonicalTypesStruct struct {
+	_         struct{}  `supercargo.contract:"urn=urn:supercargo:hub:contract:canonical-types,version=1.0.0"`
+	ID        string    `json:"id" supercargo.field:"primary_key,not_empty"`
+	Flag      bool      `json:"flag"`
+	ZeroInt   int64     `json:"zero_int"`
+	ZeroFloat float64   `json:"zero_float"`
+	MaxInt    int64     `json:"max_int"`
+	RawBytes  []byte    `json:"raw_bytes"`
+	CreatedAt time.Time `json:"created_at"`
+	Labels    []string  `json:"labels"`
+}
+
+func TestValidateOutboxEnvelope_DeletePrimaryKeys(t *testing.T) {
+	t.Parallel()
+
+	newDeleteEnv := func(urn string, payload any) *sc.OutboxEnvelope {
+		return &sc.OutboxEnvelope{
+			EventID:     "evt-del-1",
+			ContractURN: urn,
+			Op:          sc.OutboxOpDelete,
+			Sequence:    7,
+			OccurredAt:  "2026-12-08T05:00:00Z",
+			Payload:     payload,
+		}
+	}
+
+	t.Run("composite_and_embedded_pk_succeeds_with_zero_non_pk_fields", func(t *testing.T) {
+		t.Parallel()
+		env := newDeleteEnv("urn:supercargo:hub:contract:composite-order:1.0.0", compositeDeleteOrder{
+			embeddedPKBase: embeddedPKBase{TenantID: "ten-1"},
+			OrderID:        "ord-99",
+			// CustomerEmail and TotalCents intentionally zero-valued on delete
+		})
+		require.NoError(t, sc.ValidateOutboxEnvelope(env))
+	})
+
+	t.Run("composite_pk_missing_embedded_pk_fails", func(t *testing.T) {
+		t.Parallel()
+		env := newDeleteEnv("urn:supercargo:hub:contract:composite-order:1.0.0", compositeDeleteOrder{
+			OrderID: "ord-99",
+		})
+		err := sc.ValidateOutboxEnvelope(env)
+		require.Error(t, err)
+		var valErr *sc.ValidationError
+		require.ErrorAs(t, err, &valErr)
+		assert.Equal(t, "TenantID", valErr.Field)
+	})
+
+	t.Run("composite_pk_violating_pk_rule_fails", func(t *testing.T) {
+		t.Parallel()
+		env := newDeleteEnv("urn:supercargo:hub:contract:composite-order:1.0.0", compositeDeleteOrder{
+			embeddedPKBase: embeddedPKBase{TenantID: "ten-1"},
+			OrderID:        "ab", // violates min_length=3
+		})
+		err := sc.ValidateOutboxEnvelope(env)
+		require.Error(t, err)
+		var valErr *sc.ValidationError
+		require.ErrorAs(t, err, &valErr)
+		assert.Equal(t, "OrderID", valErr.Field)
+	})
+
+	t.Run("integer_zero_pk_allowed_without_gt_rule_and_rejected_with_gt_rule", func(t *testing.T) {
+		t.Parallel()
+		require.NoError(t, sc.ValidateOutboxEnvelope(newDeleteEnv(
+			"urn:supercargo:hub:contract:int-pk:1.0.0",
+			intPKZeroAllowed{ID: 0},
+		)))
+
+		err := sc.ValidateOutboxEnvelope(newDeleteEnv(
+			"urn:supercargo:hub:contract:int-pk-pos:1.0.0",
+			intPKPositiveRequired{ID: 0},
+		))
+		require.Error(t, err)
+		var valErr *sc.ValidationError
+		require.ErrorAs(t, err, &valErr)
+		assert.Equal(t, "ID", valErr.Field)
+	})
+
+	t.Run("zero_time_pk_rejected", func(t *testing.T) {
+		t.Parallel()
+		err := sc.ValidateOutboxEnvelope(newDeleteEnv(
+			"urn:supercargo:hub:contract:time-pk:1.0.0",
+			timePKModel{},
+		))
+		require.Error(t, err)
+		var valErr *sc.ValidationError
+		require.ErrorAs(t, err, &valErr)
+		assert.Equal(t, "BucketAt", valErr.Field)
+		assert.Equal(t, "primaryKey", valErr.Constraint)
+
+		require.NoError(t, sc.ValidateOutboxEnvelope(newDeleteEnv(
+			"urn:supercargo:hub:contract:time-pk:1.0.0",
+			timePKModel{BucketAt: pinnedOutboxTime},
+		)))
+	})
+
+	t.Run("pointer_and_slice_pk_rejected_when_nil_or_empty", func(t *testing.T) {
+		t.Parallel()
+		errNil := sc.ValidateOutboxEnvelope(newDeleteEnv(
+			"urn:supercargo:hub:contract:ptr-pk:1.0.0",
+			ptrAndSlicePKModel{Tags: []string{"a"}},
+		))
+		require.Error(t, errNil)
+		var valErr *sc.ValidationError
+		require.ErrorAs(t, errNil, &valErr)
+		assert.Equal(t, "Key", valErr.Field)
+		assert.Equal(t, "primaryKey", valErr.Constraint)
+
+		emptyStr := ""
+		errEmptyPtr := sc.ValidateOutboxEnvelope(newDeleteEnv(
+			"urn:supercargo:hub:contract:ptr-pk:1.0.0",
+			ptrAndSlicePKModel{Key: &emptyStr, Tags: []string{"a"}},
+		))
+		require.Error(t, errEmptyPtr)
+
+		key := "k-1"
+		errEmptySlice := sc.ValidateOutboxEnvelope(newDeleteEnv(
+			"urn:supercargo:hub:contract:ptr-pk:1.0.0",
+			ptrAndSlicePKModel{Key: &key},
+		))
+		require.Error(t, errEmptySlice)
+		require.ErrorAs(t, errEmptySlice, &valErr)
+		assert.Equal(t, "Tags", valErr.Field)
+
+		require.NoError(t, sc.ValidateOutboxEnvelope(newDeleteEnv(
+			"urn:supercargo:hub:contract:ptr-pk:1.0.0",
+			ptrAndSlicePKModel{Key: &key, Tags: []string{"a"}},
+		)))
+	})
+
+	t.Run("contract_without_primary_key_fails_closed_on_delete", func(t *testing.T) {
+		t.Parallel()
+		err := sc.ValidateOutboxEnvelope(newDeleteEnv(
+			"urn:supercargo:hub:contract:no-pk:1.0.0",
+			noPKModel{Name: "present"},
+		))
+		require.Error(t, err)
+		var valErr *sc.ValidationError
+		require.ErrorAs(t, err, &valErr)
+		assert.Equal(t, "payload", valErr.Field)
+		assert.Equal(t, "primaryKey", valErr.Constraint)
+	})
+
+	t.Run("pii_pk_failure_redacts_pii", func(t *testing.T) {
+		t.Parallel()
+		secretPK := "s" + "9"
+		err := sc.ValidateOutboxEnvelope(newDeleteEnv(
+			"urn:supercargo:hub:contract:pii-pk:1.0.0",
+			piiPKModel{SecretID: secretPK},
+		))
+		require.Error(t, err)
+		var valErr *sc.ValidationError
+		require.ErrorAs(t, err, &valErr)
+		assert.Equal(t, "SecretID", valErr.Field)
+		assert.True(t, valErr.IsPII)
+		assert.Contains(t, err.Error(), "[REDACTED PII]")
+		assert.NotContains(t, err.Error(), secretPK)
+	})
+
+	t.Run("dynamic_json_and_map_with_and_without_contract_model", func(t *testing.T) {
+		t.Parallel()
+		// Empty JSON object fails closed on delete even without model
+		errEmpty := sc.ValidateOutboxEnvelope(newDeleteEnv(
+			"urn:supercargo:hub:contract:composite-order:1.0.0",
+			json.RawMessage(`{}`),
+		))
+		require.Error(t, errEmpty)
+		var valErr *sc.ValidationError
+		require.ErrorAs(t, errEmpty, &valErr)
+		assert.Equal(t, "payload", valErr.Field)
+		assert.Equal(t, "primaryKey", valErr.Constraint)
+
+		// Non-empty JSON without model succeeds
+		require.NoError(t, sc.ValidateOutboxEnvelope(newDeleteEnv(
+			"urn:supercargo:hub:contract:composite-order:1.0.0",
+			map[string]any{"order_id": "ord-1"},
+		)))
+
+		// WithContractModel supports struct value, typed nil ptr, and reflect.Type
+		models := []any{
+			compositeDeleteOrder{},
+			(*compositeDeleteOrder)(nil),
+			reflect.TypeOf(compositeDeleteOrder{}),
+		}
+		for _, m := range models {
+			// Missing order_id fails closed
+			errMissing := sc.ValidateOutboxEnvelope(
+				newDeleteEnv("urn:supercargo:hub:contract:composite-order:1.0.0", json.RawMessage(`{"tenant_id":"t-1"}`)),
+				sc.WithContractModel(m),
+			)
+			require.Error(t, errMissing)
+			require.ErrorAs(t, errMissing, &valErr)
+			assert.Equal(t, "OrderID", valErr.Field)
+			assert.Equal(t, "primaryKey", valErr.Constraint)
+
+			// Null order_id fails closed
+			errNull := sc.ValidateOutboxEnvelope(
+				newDeleteEnv("urn:supercargo:hub:contract:composite-order:1.0.0", map[string]any{"tenant_id": "t-1", "order_id": nil}),
+				sc.WithContractModel(m),
+			)
+			require.Error(t, errNull)
+
+			// Valid composite PKs via json tag names succeed with non-PK fields omitted
+			require.NoError(t, sc.ValidateOutboxEnvelope(
+				newDeleteEnv("urn:supercargo:hub:contract:composite-order:1.0.0", json.RawMessage(`{"tenant_id":"t-1","order_id":"ord-100"}`)),
+				sc.WithContractModel(m),
+			))
+		}
+
+		// WithContractModel on create runs full struct rules on JSON/map payloads
+		errCreateFail := sc.ValidateOutboxEnvelope(&sc.OutboxEnvelope{
+			EventID:     "evt-c-model",
+			ContractURN: "urn:supercargo:hub:contract:composite-order:1.0.0",
+			Op:          sc.OutboxOpCreate,
+			Sequence:    1,
+			OccurredAt:  "2026-12-08T05:00:00Z",
+			Payload:     json.RawMessage(`{"tenant_id":"t-1","order_id":"ord-100","customer_email":"","total_cents":0}`),
+		}, sc.WithContractModel((*compositeDeleteOrder)(nil)))
+		require.Error(t, errCreateFail)
+
+		require.NoError(t, sc.ValidateOutboxEnvelope(&sc.OutboxEnvelope{
+			EventID:     "evt-c-model-ok",
+			ContractURN: "urn:supercargo:hub:contract:composite-order:1.0.0",
+			Op:          sc.OutboxOpCreate,
+			Sequence:    1,
+			OccurredAt:  "2026-12-08T05:00:00Z",
+			Payload:     map[string]any{"tenant_id": "t-1", "order_id": "ord-100", "customer_email": "a@b.com", "total_cents": 10},
+		}, sc.WithContractModel((*compositeDeleteOrder)(nil))))
+
+		// Fail closed on untyped nil or non-struct model
+		require.Error(t, sc.ValidateOutboxEnvelope(
+			newDeleteEnv("urn:supercargo:hub:contract:composite-order:1.0.0", json.RawMessage(`{"tenant_id":"t-1","order_id":"ord-100"}`)),
+			sc.WithContractModel(nil),
+		))
+		require.Error(t, sc.ValidateOutboxEnvelope(
+			newDeleteEnv("urn:supercargo:hub:contract:composite-order:1.0.0", json.RawMessage(`{"tenant_id":"t-1","order_id":"ord-100"}`)),
+			sc.WithContractModel("not-a-struct"),
+		))
+	})
+}
+
+func TestMarshalOutboxRecord_RoundTripAndSQLPayload(t *testing.T) {
+	t.Parallel()
+
+	const tp = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+	payload := outboxOrderPayload{
+		OrderID:       "ord-777",
+		CustomerEmail: "sql@example.com",
+		AmountCents:   5000,
+		Notes:         "ok",
+	}
+
+	env, err := sc.NewOutboxEnvelope(
+		"evt-sql-1",
+		"urn:supercargo:hub:contract:outbox-order:1.0.0",
+		sc.OutboxOpCreate,
+		9,
+		pinnedOutboxTime,
+		payload,
+		sc.WithTraceparent(tp),
+	)
+	require.NoError(t, err)
+
+	recordBytes, err := sc.MarshalOutboxRecord(env)
+	require.NoError(t, err)
+	assert.True(t, json.Valid(recordBytes))
+
+	var decoded struct {
+		EventID     string          `json:"event_id"`
+		ContractURN string          `json:"contract_urn"`
+		Op          sc.OutboxOp     `json:"op"`
+		Sequence    int64           `json:"sequence"`
+		OccurredAt  string          `json:"occurred_at"`
+		Payload     json.RawMessage `json:"payload"`
+		Traceparent string          `json:"traceparent"`
+	}
+	require.NoError(t, json.Unmarshal(recordBytes, &decoded))
+	assert.Equal(t, env.EventID, decoded.EventID)
+	assert.Equal(t, env.ContractURN, decoded.ContractURN)
+	assert.Equal(t, env.Op, decoded.Op)
+	assert.Equal(t, env.Sequence, decoded.Sequence)
+	assert.Equal(t, env.OccurredAt, decoded.OccurredAt)
+	assert.Equal(t, env.Traceparent, decoded.Traceparent)
+
+	reconstructed := &sc.OutboxEnvelope{
+		EventID:     decoded.EventID,
+		ContractURN: decoded.ContractURN,
+		Op:          decoded.Op,
+		Sequence:    decoded.Sequence,
+		OccurredAt:  decoded.OccurredAt,
+		Payload:     decoded.Payload,
+		Traceparent: decoded.Traceparent,
+	}
+	require.NoError(t, sc.ValidateOutboxEnvelope(reconstructed, sc.WithContractModel((*outboxOrderPayload)(nil))))
+
+	// MarshalPayload compacts whitespace for json.RawMessage and matches deterministic JSON
+	rawEnv := &sc.OutboxEnvelope{
+		EventID:     "evt-sql-raw",
+		ContractURN: "urn:supercargo:hub:contract:outbox-order:1.0.0",
+		Op:          sc.OutboxOpDelete,
+		Sequence:    10,
+		OccurredAt:  "2026-12-08T05:00:00Z",
+		Payload:     json.RawMessage("{\n  \"order_id\" : \"ord-777\"\n}"),
+	}
+	payloadJSON, err := rawEnv.MarshalPayload(sc.WithContractModel(outboxOrderPayload{}))
+	require.NoError(t, err)
+	assert.Equal(t, `{"order_id":"ord-777"}`, string(payloadJSON))
+
+	// Nil receiver / nil envelope / invalid envelope fail closed
+	var nilEnv *sc.OutboxEnvelope
+	_, err = nilEnv.MarshalPayload()
+	require.Error(t, err)
+	_, err = sc.MarshalOutboxRecord(nil)
+	require.Error(t, err)
+}
+
+func TestOutbox_Redaction_WrappedChainAndDirectValidatePreserved(t *testing.T) {
+	t.Parallel()
+
+	secretTok := "chain-secret-" + "445566"
+	bearerVal := "Bearer " + secretTok
+	batch := nestedOrderBatch{
+		ID: "batch-1",
+		Lines: []nestedOrderLine{
+			{
+				LineID:    "line-1",
+				Note:      bearerVal + "-too-long",
+				AgentMail: "valid@example.com",
+			},
+		},
+	}
+
+	env := &sc.OutboxEnvelope{
+		EventID:     "evt-chain-1",
+		ContractURN: "urn:supercargo:hub:contract:order-batch:1.0.0",
+		Op:          sc.OutboxOpCreate,
+		Sequence:    1,
+		OccurredAt:  "2026-12-08T05:00:00Z",
+		Payload:     batch,
+	}
+	err := sc.ValidateOutboxEnvelope(env)
+	require.Error(t, err)
+	var valErr *sc.ValidationError
+	require.ErrorAs(t, err, &valErr)
+	assert.Equal(t, "[0]", valErr.Field)
+	assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+	assert.NotContains(t, err.Error(), secretTok)
+
+	// Unwrap still reaches inner ValidationError and is also scrubbed
+	inner := errors.Unwrap(valErr)
+	require.NotNil(t, inner)
+	assert.Contains(t, inner.Error(), "Bearer [REDACTED]")
+	assert.NotContains(t, inner.Error(), secretTok)
+
+	// Existing sc.Validate behavior remains unchanged
+	directErr := sc.Validate(batch)
+	require.Error(t, directErr)
+	assert.Contains(t, directErr.Error(), secretTok)
+}
+
+func TestOutbox_CanonicalTypeMatrix(t *testing.T) {
+	t.Parallel()
+
+	matrixCases := []struct {
+		name    string
+		payload any
+		wantErr bool
+	}{
+		{
+			name: "zero_values_and_non_strings_in_struct",
+			payload: canonicalTypesStruct{
+				ID:        "ct-1",
+				Flag:      false,
+				ZeroInt:   0,
+				ZeroFloat: 0.0,
+				MaxInt:    math.MaxInt64,
+				RawBytes:  []byte("hello"),
+				CreatedAt: pinnedOutboxTime,
+				Labels:    []string{"alpha", "beta"},
+			},
+			wantErr: false,
+		},
+		{
+			name: "map_with_zero_values_and_json_number",
+			payload: map[string]any{
+				"flag":       false,
+				"zero_int":   int64(0),
+				"zero_float": float64(0.0),
+				"empty_str":  "",
+				"nullable":   nil,
+				"max_int":    int64(9223372036854775807),
+				"json_num":   json.Number("42.5"),
+				"list":       []string{"x"},
+			},
+			wantErr: false,
+		},
+		{name: "nil_payload", payload: nil, wantErr: true},
+		{name: "bool_false_root", payload: false, wantErr: true},
+		{name: "int64_zero_root", payload: int64(0), wantErr: true},
+		{name: "float64_zero_root", payload: float64(0.0), wantErr: true},
+		{name: "empty_string_root", payload: "", wantErr: true},
+		{name: "plain_bytes_root", payload: []byte("abc"), wantErr: true},
+		{name: "time_time_root", payload: pinnedOutboxTime, wantErr: true},
+		{name: "string_slice_root", payload: []string{"a"}, wantErr: true},
+		{name: "nan_in_map", payload: map[string]any{"x": math.NaN()}, wantErr: true},
+		{name: "inf_in_map", payload: map[string]any{"x": math.Inf(1)}, wantErr: true},
+		{name: "invalid_json_number_in_map", payload: map[string]any{"x": json.Number("not-a-num")}, wantErr: true},
+	}
+
+	for _, tc := range matrixCases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			env := &sc.OutboxEnvelope{
+				EventID:     "evt-matrix-1",
+				ContractURN: "urn:supercargo:hub:contract:canonical-types:1.0.0",
+				Op:          sc.OutboxOpCreate,
+				Sequence:    0,
+				OccurredAt:  "2026-12-08T05:00:00Z",
+				Payload:     tc.payload,
+			}
+			err := sc.ValidateOutboxEnvelope(env)
+			if tc.wantErr {
+				require.Error(t, err)
+				assert.NotContains(t, err.Error(), "not-a-num")
+			} else {
+				require.NoError(t, err)
+				_, mErr := sc.MarshalOutboxRecord(env)
+				require.NoError(t, mErr)
+			}
+		})
+	}
 }

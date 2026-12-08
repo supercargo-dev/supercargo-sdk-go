@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -25,8 +26,10 @@ func Compile(target any) (*Validator, error) {
 
 func buildValidator(typ reflect.Type, progRules []Rule, compiling map[reflect.Type]*Validator) (*Validator, error) {
 	v := &Validator{
-		typ:      typ,
-		metadata: make(map[string]FieldMetadata),
+		typ:          typ,
+		fieldIndices: make(map[string][]int),
+		jsonNames:    make(map[string]string),
+		metadata:     make(map[string]FieldMetadata),
 	}
 	// we must add 'v' to compiling right away so recursive calls find it
 	compiling[typ] = v
@@ -93,6 +96,13 @@ func buildValidator(typ reflect.Type, progRules []Rule, compiling map[reflect.Ty
 			// Prevent shadowing (only register the shallowest field)
 			if _, exists := fieldsByName[f.Name]; !exists {
 				fieldsByName[f.Name] = currentIndex
+				v.fieldIndices[f.Name] = currentIndex
+				if jsonTag := f.Tag.Get("json"); jsonTag != "" {
+					jsonName := strings.Split(jsonTag, ",")[0]
+					if jsonName != "" && jsonName != "-" {
+						v.jsonNames[f.Name] = jsonName
+					}
+				}
 				if tagRule != nil {
 					ruleMap[f.Name] = tagRule
 				}
@@ -181,7 +191,14 @@ func buildValidator(typ reflect.Type, progRules []Rule, compiling map[reflect.Ty
 		}
 	}
 
-	for _, fRule := range ruleMap {
+	ruleNames := make([]string, 0, len(ruleMap))
+	for name := range ruleMap {
+		ruleNames = append(ruleNames, name)
+	}
+	sort.Strings(ruleNames)
+
+	for _, name := range ruleNames {
+		fRule := ruleMap[name]
 		idx, ok := fieldsByName[fRule.fieldName]
 		if !ok {
 			return nil, fmt.Errorf("supercargo: rule defined for unknown field %q on type %q", fRule.fieldName, typ.Name())
@@ -217,6 +234,9 @@ func buildValidator(typ reflect.Type, progRules []Rule, compiling map[reflect.Ty
 		}
 		if closure != nil {
 			v.checks = append(v.checks, closure)
+			if fRule.isPrimaryKey != nil && *fRule.isPrimaryKey {
+				v.pkChecks = append(v.pkChecks, closure)
+			}
 		}
 	}
 

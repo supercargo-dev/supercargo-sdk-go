@@ -8,6 +8,7 @@ import (
 	"io"
 	"reflect"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -127,7 +128,8 @@ func NewOutboxEnvelope(
 }
 
 // ValidateOutboxEnvelope validates envelope headers, payload JSON object structure,
-// contract URN compatibility, and payload constraints.
+// contract URN compatibility, and payload constraints (full schema for "c"/"u",
+// primary-key enforcement for "d").
 func ValidateOutboxEnvelope(env *OutboxEnvelope, opts ...OutboxOption) error {
 	if env == nil {
 		return &ValidationError{
@@ -148,7 +150,85 @@ func ValidateOutboxEnvelope(env *OutboxEnvelope, opts ...OutboxOption) error {
 		return err
 	}
 
-	return validateOutboxPayload(env, cfg)
+	var modelV *Validator
+	if cfg.hasModel {
+		var err error
+		modelV, err = resolveOutboxContractModel(cfg.contractModel, env.ContractURN)
+		if err != nil {
+			return err
+		}
+	}
+
+	return validateOutboxPayload(env, modelV)
+}
+
+// MarshalOutboxRecord validates env and serializes the complete envelope to
+// deterministic UTF-8 JSON bytes ready for database/sql or pgx insertion.
+func MarshalOutboxRecord(env *OutboxEnvelope, opts ...OutboxOption) ([]byte, error) {
+	if err := ValidateOutboxEnvelope(env, opts...); err != nil {
+		return nil, err
+	}
+	raw, err := json.Marshal(env)
+	if err != nil {
+		return nil, &ValidationError{
+			Field:      "payload",
+			Constraint: "jsonObject",
+			Reason:     "failed to marshal outbox record: [REDACTED PAYLOAD]",
+		}
+	}
+	return raw, nil
+}
+
+// MarshalPayload validates the envelope and serializes only Payload as a
+// deterministic UTF-8 JSON object ready for relational JSONB column insertion.
+func (e *OutboxEnvelope) MarshalPayload(opts ...OutboxOption) (json.RawMessage, error) {
+	if err := ValidateOutboxEnvelope(e, opts...); err != nil {
+		return nil, err
+	}
+	raw, err := json.Marshal(e.Payload)
+	if err != nil {
+		return nil, &ValidationError{
+			Field:      "payload",
+			Constraint: "jsonObject",
+			Reason:     "failed to marshal outbox payload: [REDACTED PAYLOAD]",
+		}
+	}
+	return json.RawMessage(raw), nil
+}
+
+func resolveOutboxContractModel(model any, envelopeURN string) (*Validator, error) {
+	if model == nil {
+		return nil, &ValidationError{
+			Field:      "payload",
+			Constraint: "contract",
+			Reason:     "contract model cannot be nil",
+		}
+	}
+	v, err := Compile(model)
+	if err != nil {
+		return nil, &ValidationError{
+			Field:      "payload",
+			Constraint: "contract",
+			Reason:     "invalid contract model",
+			Err:        sanitizeValidationError(err),
+		}
+	}
+	if v.typ == reflect.TypeOf(time.Time{}) {
+		return nil, &ValidationError{
+			Field:      "payload",
+			Constraint: "contract",
+			Reason:     "contract model cannot be time.Time",
+		}
+	}
+	if !isOutboxURNCompatible(envelopeURN, v.Contract().URN) {
+		return nil, &ValidationError{
+			Field:      "contract_urn",
+			Constraint: "urn",
+			Reason:     fmt.Sprintf("contract_urn is incompatible with contract model URN %q", v.Contract().URN),
+			Value:      scrubOutboxBearer(envelopeURN),
+		}
+	}
+	return v, nil
 }
 
 func validateOutboxHeaders(env *OutboxEnvelope) error {
@@ -321,7 +401,7 @@ func validateOutboxTraceparent(tp string) error {
 	return nil
 }
 
-func validateOutboxPayload(env *OutboxEnvelope, cfg outboxConfig) error {
+func validateOutboxPayload(env *OutboxEnvelope, modelV *Validator) error {
 	if env.Payload == nil {
 		return &ValidationError{
 			Field:      "payload",
@@ -332,11 +412,11 @@ func validateOutboxPayload(env *OutboxEnvelope, cfg outboxConfig) error {
 
 	switch p := env.Payload.(type) {
 	case json.RawMessage:
-		_, err := parseJSONObjectBytes(p)
+		obj, err := parseJSONObjectBytes(p)
 		if err != nil {
 			return err
 		}
-		return nil
+		return validateDynamicJSONPayload(env.Op, p, obj, modelV)
 
 	case map[string]any:
 		if p == nil {
@@ -350,8 +430,11 @@ func validateOutboxPayload(env *OutboxEnvelope, cfg outboxConfig) error {
 		if err != nil {
 			return err
 		}
-		_, err = parseJSONObjectBytes(raw)
-		return err
+		obj, err := parseJSONObjectBytes(raw)
+		if err != nil {
+			return err
+		}
+		return validateDynamicJSONPayload(env.Op, raw, obj, modelV)
 	}
 
 	// Struct or pointer to struct
@@ -395,9 +478,208 @@ func validateOutboxPayload(env *OutboxEnvelope, cfg outboxConfig) error {
 		}
 	}
 
-	if env.Op == OutboxOpCreate || env.Op == OutboxOpUpdate {
-		if err := Validate(env.Payload); err != nil {
+	if env.Op == OutboxOpDelete {
+		return validateStructPrimaryKeys(val, v)
+	}
+
+	if err := Validate(env.Payload); err != nil {
+		return sanitizeValidationError(err)
+	}
+	return nil
+}
+
+func validateDynamicJSONPayload(op OutboxOp, raw []byte, obj map[string]any, modelV *Validator) error {
+	if op == OutboxOpDelete && len(obj) == 0 {
+		return &ValidationError{
+			Field:      "payload",
+			Constraint: "primaryKey",
+			Reason:     "delete payload JSON object cannot be empty",
+		}
+	}
+	if modelV == nil {
+		return nil
+	}
+
+	if op == OutboxOpDelete {
+		pkFields := sortedPrimaryKeyFields(modelV)
+		if len(pkFields) == 0 {
+			return &ValidationError{
+				Field:      "payload",
+				Constraint: "primaryKey",
+				Reason:     "delete operation requires contract schema with at least one primary_key field",
+			}
+		}
+		for _, pkField := range pkFields {
+			meta := modelV.metadata[pkField]
+			isPII := meta.IsPII != nil && *meta.IsPII
+			jsonKey := modelV.jsonNames[pkField]
+			if jsonKey == "" {
+				jsonKey = pkField
+			}
+			val, exists := obj[jsonKey]
+			if !exists || isJSONPrimaryKeyEmpty(val) {
+				return &ValidationError{
+					Field:      pkField,
+					Constraint: "primaryKey",
+					Reason:     fmt.Sprintf("primary key field %q (json %q) must be present and non-empty on delete", pkField, jsonKey),
+					IsPII:      isPII,
+				}
+			}
+		}
+
+		instancePtr := reflect.New(modelV.typ)
+		if err := json.Unmarshal(raw, instancePtr.Interface()); err != nil {
+			return &ValidationError{
+				Field:      "payload",
+				Constraint: "contract",
+				Reason:     "delete payload does not match contract model: [REDACTED PAYLOAD]",
+			}
+		}
+		return validateStructPrimaryKeys(instancePtr.Elem(), modelV)
+	}
+
+	// Create / Update with contract model: unmarshal and run full Validate
+	instancePtr := reflect.New(modelV.typ)
+	if err := json.Unmarshal(raw, instancePtr.Interface()); err != nil {
+		return &ValidationError{
+			Field:      "payload",
+			Constraint: "contract",
+			Reason:     "payload does not match contract model: [REDACTED PAYLOAD]",
+		}
+	}
+	if err := Validate(instancePtr.Interface()); err != nil {
+		return sanitizeValidationError(err)
+	}
+	return nil
+}
+
+func isJSONPrimaryKeyEmpty(val any) bool {
+	if val == nil {
+		return true
+	}
+	switch v := val.(type) {
+	case string:
+		return v == ""
+	case []any:
+		return len(v) == 0
+	case map[string]any:
+		return len(v) == 0
+	default:
+		return false
+	}
+}
+
+func sortedPrimaryKeyFields(v *Validator) []string {
+	pkFields := make([]string, 0, len(v.metadata))
+	for name, meta := range v.metadata {
+		if meta.IsPrimaryKey != nil && *meta.IsPrimaryKey {
+			pkFields = append(pkFields, name)
+		}
+	}
+	sort.Strings(pkFields)
+	return pkFields
+}
+
+func validateStructPrimaryKeys(val reflect.Value, v *Validator) error {
+	pkFields := sortedPrimaryKeyFields(v)
+	if len(pkFields) == 0 {
+		return &ValidationError{
+			Field:      "payload",
+			Constraint: "primaryKey",
+			Reason:     "delete operation requires contract schema with at least one primary_key field",
+		}
+	}
+
+	for _, fieldName := range pkFields {
+		meta := v.metadata[fieldName]
+		isPII := meta.IsPII != nil && *meta.IsPII
+		idx, ok := v.fieldIndices[fieldName]
+		if !ok {
+			return &ValidationError{
+				Field:      fieldName,
+				Constraint: "primaryKey",
+				Reason:     fmt.Sprintf("primary key field %q index not found", fieldName),
+				IsPII:      isPII,
+			}
+		}
+		if err := validatePrimaryKeyFieldPresent(val, idx, fieldName, isPII); err != nil {
+			return err
+		}
+	}
+
+	for _, chk := range v.pkChecks {
+		if err := chk(val, nil); err != nil {
 			return sanitizeValidationError(err)
+		}
+	}
+	return nil
+}
+
+func validatePrimaryKeyFieldPresent(val reflect.Value, idx []int, fieldName string, isPII bool) error {
+	curr := val
+	var visited *ptrStack
+	for _, i := range idx {
+		var isCycle bool
+		curr, visited, isCycle = derefAndCheckCycle(curr, visited)
+		if isCycle || (curr.Kind() == reflect.Pointer && curr.IsNil()) || curr.Kind() != reflect.Struct {
+			return &ValidationError{
+				Field:      fieldName,
+				Constraint: "primaryKey",
+				Reason:     fmt.Sprintf("primary key field %q cannot be nil on delete", fieldName),
+				IsPII:      isPII,
+			}
+		}
+		curr = curr.Field(i)
+	}
+
+	curr, _, isCycle := derefAndCheckCycle(curr, visited)
+	if isCycle || !curr.IsValid() || (curr.Kind() == reflect.Pointer && curr.IsNil()) {
+		return &ValidationError{
+			Field:      fieldName,
+			Constraint: "primaryKey",
+			Reason:     fmt.Sprintf("primary key field %q cannot be nil on delete", fieldName),
+			IsPII:      isPII,
+		}
+	}
+	if curr.Kind() == reflect.Interface {
+		if curr.IsNil() {
+			return &ValidationError{
+				Field:      fieldName,
+				Constraint: "primaryKey",
+				Reason:     fmt.Sprintf("primary key field %q cannot be nil on delete", fieldName),
+				IsPII:      isPII,
+			}
+		}
+		curr = curr.Elem()
+	}
+
+	switch curr.Kind() {
+	case reflect.String:
+		if curr.String() == "" {
+			return &ValidationError{
+				Field:      fieldName,
+				Constraint: "primaryKey",
+				Reason:     fmt.Sprintf("primary key field %q cannot be empty on delete", fieldName),
+				IsPII:      isPII,
+			}
+		}
+	case reflect.Slice, reflect.Array, reflect.Map:
+		if curr.Len() == 0 {
+			return &ValidationError{
+				Field:      fieldName,
+				Constraint: "primaryKey",
+				Reason:     fmt.Sprintf("primary key field %q cannot be empty on delete", fieldName),
+				IsPII:      isPII,
+			}
+		}
+	case reflect.Struct:
+		if curr.Type() == reflect.TypeOf(time.Time{}) && curr.Interface().(time.Time).IsZero() {
+			return &ValidationError{
+				Field:      fieldName,
+				Constraint: "primaryKey",
+				Reason:     fmt.Sprintf("primary key field %q cannot be zero time on delete", fieldName),
+				IsPII:      isPII,
+			}
 		}
 	}
 
@@ -483,13 +765,26 @@ func scrubOutboxBearer(s string) string {
 	return outboxBearerPattern.ReplaceAllString(s, "Bearer [REDACTED]")
 }
 
+type sanitizedWrappedError struct {
+	msg string
+	err error
+}
+
+func (e *sanitizedWrappedError) Error() string { return e.msg }
+func (e *sanitizedWrappedError) Unwrap() error { return e.err }
+
 func sanitizeValidationError(err error) error {
 	if err == nil {
 		return nil
 	}
-	var valErr *ValidationError
-	if errors.As(err, &valErr) {
+	if valErr, ok := err.(*ValidationError); ok {
 		return sanitizeSingleValidationError(valErr)
+	}
+	if unwrapped := errors.Unwrap(err); unwrapped != nil {
+		return &sanitizedWrappedError{
+			msg: scrubOutboxBearer(err.Error()),
+			err: sanitizeValidationError(unwrapped),
+		}
 	}
 	return errors.New(scrubOutboxBearer(err.Error()))
 }
@@ -499,12 +794,16 @@ func sanitizeSingleValidationError(v *ValidationError) *ValidationError {
 		return nil
 	}
 	if v.IsPII {
+		var cleanErr error
+		if v.Err != nil {
+			cleanErr = sanitizeValidationError(v.Err)
+		}
 		return &ValidationError{
 			Field:      v.Field,
 			Constraint: v.Constraint,
 			Reason:     scrubOutboxBearer(v.Reason),
 			Value:      nil,
-			Err:        v.Err,
+			Err:        cleanErr,
 			IsPII:      true,
 		}
 	}
