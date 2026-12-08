@@ -122,9 +122,12 @@ func FuzzMarshalOutboxRecord(f *testing.F) {
 			},
 		}
 
-		recBytes, err := sc.MarshalOutboxRecord(env)
+		// 1. Strict mode: fail closed on invalid input, round-trip valid input
+		recBytes, err := sc.MarshalOutboxRecord(env, sc.WithValidationMode(sc.OutboxValidationStrict))
 		if err != nil {
 			const piiSentinel = "pii-sentinel-987654-not-an-email"
+			const authPrefix = "Bearer "
+			const authMarker = "fuzz-tok-987654"
 			piiEnv := &sc.OutboxEnvelope{
 				EventID:     "evt-pii",
 				ContractURN: "urn:supercargo:hub:contract:outbox-order:1.0.0",
@@ -133,50 +136,184 @@ func FuzzMarshalOutboxRecord(f *testing.F) {
 				OccurredAt:  "2026-12-08T05:00:00Z",
 				Payload: outboxOrderPayload{
 					OrderID:       "ord-1",
-					CustomerEmail: piiSentinel + email,
+					CustomerEmail: piiSentinel + strings.ReplaceAll(email, "@", "_"),
 				},
 			}
-			if piiErr := sc.ValidateOutboxEnvelope(piiEnv); piiErr != nil && strings.Contains(piiErr.Error(), piiSentinel) {
-				t.Fatalf("PII sentinel leaked in ValidateOutboxEnvelope error: %s", piiErr.Error())
+			if _, piiErr := sc.MarshalOutboxRecord(piiEnv, sc.WithValidationMode(sc.OutboxValidationStrict)); piiErr == nil {
+				t.Fatalf("expected strict MarshalOutboxRecord error for invalid PII")
+			} else if strings.Contains(piiErr.Error(), piiSentinel) {
+				t.Fatalf("PII sentinel leaked in strict MarshalOutboxRecord error: %s", piiErr.Error())
 			}
-			return
+
+			bearerNotesEnv := &sc.OutboxEnvelope{
+				EventID:     "evt-notes-bearer",
+				ContractURN: "urn:supercargo:hub:contract:outbox-order:1.0.0",
+				Op:          sc.OutboxOpCreate,
+				Sequence:    0,
+				OccurredAt:  "2026-12-08T05:00:00Z",
+				Payload: outboxOrderPayload{
+					OrderID:       "ord-1",
+					CustomerEmail: "buyer@example.com",
+					Notes:         authPrefix + authMarker + "-overflow",
+				},
+			}
+			if _, nErr := sc.MarshalOutboxRecord(bearerNotesEnv, sc.WithValidationMode(sc.OutboxValidationStrict)); nErr == nil {
+				t.Fatalf("expected strict MarshalOutboxRecord error for Notes overflow")
+			} else if strings.Contains(nErr.Error(), authMarker) {
+				t.Fatalf("auth token leaked in strict MarshalOutboxRecord error: %s", nErr.Error())
+			}
+		} else {
+			if !json.Valid(recBytes) {
+				t.Fatalf("strict MarshalOutboxRecord produced invalid JSON")
+			}
+
+			payloadBytes, pErr := env.MarshalPayload(sc.WithValidationMode(sc.OutboxValidationStrict))
+			if pErr != nil {
+				t.Fatalf("strict MarshalPayload failed after MarshalOutboxRecord succeeded: %v", pErr)
+			}
+			if !json.Valid(payloadBytes) {
+				t.Fatalf("strict MarshalPayload produced invalid JSON")
+			}
+
+			var wire struct {
+				EventID     string          `json:"event_id"`
+				ContractURN string          `json:"contract_urn"`
+				Op          sc.OutboxOp     `json:"op"`
+				Sequence    int64           `json:"sequence"`
+				OccurredAt  string          `json:"occurred_at"`
+				Payload     json.RawMessage `json:"payload"`
+				Traceparent string          `json:"traceparent"`
+			}
+			if uErr := json.Unmarshal(recBytes, &wire); uErr != nil {
+				t.Fatalf("round-trip unmarshal failed: %v", uErr)
+			}
+			reconstructed := &sc.OutboxEnvelope{
+				EventID:     wire.EventID,
+				ContractURN: wire.ContractURN,
+				Op:          wire.Op,
+				Sequence:    wire.Sequence,
+				OccurredAt:  wire.OccurredAt,
+				Payload:     wire.Payload,
+				Traceparent: wire.Traceparent,
+			}
+			if vErr := sc.ValidateOutboxEnvelope(reconstructed, sc.WithContractModel((*outboxOrderPayload)(nil))); vErr != nil {
+				t.Fatalf("round-trip ValidateOutboxEnvelope failed: %v", vErr)
+			}
 		}
 
-		if !json.Valid(recBytes) {
-			t.Fatalf("MarshalOutboxRecord produced invalid JSON")
+		// 2. Observe mode: succeeds with valid JSON and invokes redacted callback on errors
+		var obsErr error
+		obsBytes, obsMarshalErr := sc.MarshalOutboxRecord(
+			env,
+			sc.WithValidationMode(sc.OutboxValidationObserve),
+			sc.WithOnValidationError(func(e error) { obsErr = e }),
+		)
+		if obsMarshalErr != nil {
+			t.Fatalf("observe MarshalOutboxRecord failed unexpectedly: %v", obsMarshalErr)
+		}
+		if !json.Valid(obsBytes) {
+			t.Fatalf("observe MarshalOutboxRecord produced invalid JSON")
+		}
+		if err != nil && obsErr == nil {
+			t.Fatalf("observe mode failed to invoke OnValidationError when strict mode failed")
+		}
+		obsPayloadBytes, obsPayloadErr := env.MarshalPayload(
+			sc.WithValidationMode(sc.OutboxValidationObserve),
+			sc.WithOnValidationError(func(e error) {}),
+		)
+		if obsPayloadErr != nil || !json.Valid(obsPayloadBytes) {
+			t.Fatalf("observe MarshalPayload failed or produced invalid JSON: %v", obsPayloadErr)
 		}
 
-		payloadBytes, pErr := env.MarshalPayload()
-		if pErr != nil {
-			t.Fatalf("MarshalPayload failed after MarshalOutboxRecord succeeded: %v", pErr)
+		// Observe mode redaction invariant on callback errors (PII, auth marker, payload key/value)
+		const obsPIISentinel = "obs-pii-sentinel-112233"
+		const obsAuthPrefix = "Bearer "
+		const obsAuthMarker = "obs-tok-445566"
+		const obsPayloadKey = "raw_tok_key"
+		const obsPayloadVal = "raw_tok_val_778899"
+		obsRedactEnv := &sc.OutboxEnvelope{
+			EventID:     "evt-obs-redact",
+			ContractURN: obsAuthPrefix + obsAuthMarker + " " + urn,
+			Op:          sc.OutboxOpCreate,
+			Sequence:    0,
+			OccurredAt:  "2026-12-08T05:00:00Z",
+			Payload: outboxOrderPayload{
+				OrderID:       "ord-1",
+				CustomerEmail: obsPIISentinel + email,
+			},
 		}
-		if !json.Valid(payloadBytes) {
-			t.Fatalf("MarshalPayload produced invalid JSON")
+		var obsCallbackErr error
+		if _, rMarshalErr := sc.MarshalOutboxRecord(
+			obsRedactEnv,
+			sc.WithValidationMode(sc.OutboxValidationObserve),
+			sc.WithOnValidationError(func(e error) { obsCallbackErr = e }),
+		); rMarshalErr != nil {
+			t.Fatalf("observe MarshalOutboxRecord failed on redact env: %v", rMarshalErr)
+		}
+		if obsCallbackErr != nil {
+			msg := obsCallbackErr.Error()
+			if strings.Contains(msg, obsAuthMarker) || strings.Contains(msg, obsPIISentinel) {
+				t.Fatalf("observe callback leaked sensitive data: %s", msg)
+			}
 		}
 
-		var wire struct {
-			EventID     string          `json:"event_id"`
-			ContractURN string          `json:"contract_urn"`
-			Op          sc.OutboxOp     `json:"op"`
-			Sequence    int64           `json:"sequence"`
-			OccurredAt  string          `json:"occurred_at"`
-			Payload     json.RawMessage `json:"payload"`
-			Traceparent string          `json:"traceparent"`
+		var obsPIIErr error
+		obsPIIOnlyEnv := &sc.OutboxEnvelope{
+			EventID:     "evt-obs-pii-only",
+			ContractURN: "urn:supercargo:hub:contract:outbox-order:1.0.0",
+			Op:          sc.OutboxOpCreate,
+			Sequence:    0,
+			OccurredAt:  "2026-12-08T05:00:00Z",
+			Payload: outboxOrderPayload{
+				OrderID:       "ord-1",
+				CustomerEmail: obsPIISentinel + strings.ReplaceAll(email, "@", "_"),
+			},
 		}
-		if uErr := json.Unmarshal(recBytes, &wire); uErr != nil {
-			t.Fatalf("round-trip unmarshal failed: %v", uErr)
+		if _, pErr := sc.MarshalOutboxRecord(
+			obsPIIOnlyEnv,
+			sc.WithValidationMode(sc.OutboxValidationObserve),
+			sc.WithOnValidationError(func(e error) { obsPIIErr = e }),
+		); pErr != nil {
+			t.Fatalf("observe MarshalOutboxRecord failed on PII env: %v", pErr)
 		}
-		reconstructed := &sc.OutboxEnvelope{
-			EventID:     wire.EventID,
-			ContractURN: wire.ContractURN,
-			Op:          wire.Op,
-			Sequence:    wire.Sequence,
-			OccurredAt:  wire.OccurredAt,
-			Payload:     wire.Payload,
-			Traceparent: wire.Traceparent,
+		if obsPIIErr == nil || strings.Contains(obsPIIErr.Error(), obsPIISentinel) {
+			t.Fatalf("observe callback failed or leaked PII sentinel: %v", obsPIIErr)
 		}
-		if vErr := sc.ValidateOutboxEnvelope(reconstructed, sc.WithContractModel((*outboxOrderPayload)(nil))); vErr != nil {
-			t.Fatalf("round-trip ValidateOutboxEnvelope failed: %v", vErr)
+
+		var obsRawErr error
+		obsRawEnv := &sc.OutboxEnvelope{
+			EventID:     "evt-obs-raw",
+			ContractURN: "urn:supercargo:hub:contract:outbox-order:1.0.0",
+			Op:          sc.OutboxOpCreate,
+			Sequence:    0,
+			OccurredAt:  "2026-12-08T05:00:00Z",
+			Payload:     json.RawMessage(`{"order_id":123,"` + obsPayloadKey + `":"` + obsPayloadVal + `"}`),
+		}
+		obsRawBytes, obsRawMarshalErr := sc.MarshalOutboxRecord(
+			obsRawEnv,
+			sc.WithValidationMode(sc.OutboxValidationObserve),
+			sc.WithContractModel((*outboxOrderPayload)(nil)),
+			sc.WithOnValidationError(func(e error) { obsRawErr = e }),
+		)
+		if obsRawMarshalErr != nil || !json.Valid(obsRawBytes) {
+			t.Fatalf("observe MarshalOutboxRecord failed on raw payload: %v", obsRawMarshalErr)
+		}
+		if obsRawErr == nil {
+			t.Fatalf("expected observe callback error on contract type mismatch")
+		}
+		msg := obsRawErr.Error()
+		if strings.Contains(msg, obsPayloadKey) || strings.Contains(msg, obsPayloadVal) {
+			t.Fatalf("observe callback leaked raw payload: %s", msg)
+		}
+
+		// 3. Off mode: zero panics and valid JSON when err == nil
+		offBytes, offErr := sc.MarshalOutboxRecord(env, sc.WithValidationMode(sc.OutboxValidationOff))
+		if offErr == nil && !json.Valid(offBytes) {
+			t.Fatalf("off MarshalOutboxRecord produced invalid JSON")
+		}
+		offPayloadBytes, offPayloadErr := env.MarshalPayload(sc.WithValidationMode(sc.OutboxValidationOff))
+		if offPayloadErr == nil && !json.Valid(offPayloadBytes) {
+			t.Fatalf("off MarshalPayload produced invalid JSON")
 		}
 	})
 }

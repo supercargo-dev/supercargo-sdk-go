@@ -54,6 +54,7 @@ func TestOutboxEnvelope_Subcutaneous_HappyPath(t *testing.T) {
 		pinnedOutboxTime.In(cet),
 		payload,
 		sc.WithTraceparent(validTP),
+		sc.WithValidationMode(sc.OutboxValidationStrict),
 	)
 	require.NoError(t, err)
 	require.NotNil(t, env)
@@ -69,6 +70,7 @@ func TestOutboxEnvelope_Subcutaneous_HappyPath(t *testing.T) {
 		42,
 		pinnedOutboxTime,
 		&payload,
+		sc.WithValidationMode(sc.OutboxValidationStrict),
 	)
 	require.NoError(t, err)
 	assert.Empty(t, envUpdate.Traceparent)
@@ -85,7 +87,7 @@ func TestOutboxEnvelope_Subcutaneous_HappyPath(t *testing.T) {
 	assert.Contains(t, wireMap, "payload")
 	assert.NotContains(t, wireMap, "traceparent")
 
-	// Zero occurredAt fails closed in NewOutboxEnvelope
+	// Zero occurredAt fails closed in NewOutboxEnvelope under strict validation
 	_, err = sc.NewOutboxEnvelope(
 		"evt-zero-time",
 		"urn:supercargo:hub:contract:outbox-order",
@@ -93,6 +95,7 @@ func TestOutboxEnvelope_Subcutaneous_HappyPath(t *testing.T) {
 		1,
 		time.Time{},
 		payload,
+		sc.WithValidationMode(sc.OutboxValidationStrict),
 	)
 	require.Error(t, err)
 	var valErr *sc.ValidationError
@@ -981,10 +984,11 @@ func TestMarshalOutboxRecord_RoundTripAndSQLPayload(t *testing.T) {
 		pinnedOutboxTime,
 		payload,
 		sc.WithTraceparent(tp),
+		sc.WithValidationMode(sc.OutboxValidationStrict),
 	)
 	require.NoError(t, err)
 
-	recordBytes, err := sc.MarshalOutboxRecord(env)
+	recordBytes, err := sc.MarshalOutboxRecord(env, sc.WithValidationMode(sc.OutboxValidationStrict))
 	require.NoError(t, err)
 	assert.True(t, json.Valid(recordBytes))
 
@@ -1025,15 +1029,22 @@ func TestMarshalOutboxRecord_RoundTripAndSQLPayload(t *testing.T) {
 		OccurredAt:  "2026-12-08T05:00:00Z",
 		Payload:     json.RawMessage("{\n  \"order_id\" : \"ord-777\"\n}"),
 	}
-	payloadJSON, err := rawEnv.MarshalPayload(sc.WithContractModel(outboxOrderPayload{}))
+	payloadJSON, err := rawEnv.MarshalPayload(
+		sc.WithContractModel(outboxOrderPayload{}),
+		sc.WithValidationMode(sc.OutboxValidationStrict),
+	)
 	require.NoError(t, err)
 	assert.Equal(t, `{"order_id":"ord-777"}`, string(payloadJSON))
 
-	// Nil receiver / nil envelope / invalid envelope fail closed
+	// Nil receiver / nil envelope / invalid strict envelope fail closed
 	var nilEnv *sc.OutboxEnvelope
 	_, err = nilEnv.MarshalPayload()
 	require.Error(t, err)
 	_, err = sc.MarshalOutboxRecord(nil)
+	require.Error(t, err)
+	_, err = sc.MarshalOutboxRecord(&sc.OutboxEnvelope{}, sc.WithValidationMode(sc.OutboxValidationStrict))
+	require.Error(t, err)
+	_, err = (&sc.OutboxEnvelope{}).MarshalPayload(sc.WithValidationMode(sc.OutboxValidationStrict))
 	require.Error(t, err)
 }
 
@@ -1209,9 +1220,370 @@ func TestOutbox_CanonicalTypeMatrix(t *testing.T) {
 				assert.NotContains(t, err.Error(), "not-a-num")
 			} else {
 				require.NoError(t, err)
-				_, mErr := sc.MarshalOutboxRecord(env)
+				_, mErr := sc.MarshalOutboxRecord(env, sc.WithValidationMode(sc.OutboxValidationStrict))
 				require.NoError(t, mErr)
 			}
 		})
 	}
+}
+
+func TestOutboxValidationMode_EnumAndModes(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, sc.OutboxValidationMode("off"), sc.OutboxValidationOff)
+	assert.Equal(t, sc.OutboxValidationMode("observe"), sc.OutboxValidationObserve)
+	assert.Equal(t, sc.OutboxValidationMode("strict"), sc.OutboxValidationStrict)
+	assert.Equal(t, "SUPERCARGO_OUTBOX_VALIDATION", sc.OutboxValidationEnvVar)
+
+	assert.True(t, sc.OutboxValidationOff.IsValid())
+	assert.True(t, sc.OutboxValidationObserve.IsValid())
+	assert.True(t, sc.OutboxValidationStrict.IsValid())
+	assert.False(t, sc.OutboxValidationMode("").IsValid())
+	assert.False(t, sc.OutboxValidationMode("STRICT").IsValid())
+	assert.False(t, sc.OutboxValidationMode("unknown").IsValid())
+	assert.Equal(t, "observe", sc.OutboxValidationObserve.String())
+
+	invalidPayload := outboxOrderPayload{
+		OrderID:       "", // violates not_empty
+		CustomerEmail: "not-an-email",
+		AmountCents:   -1,
+	}
+
+	t.Run("off_default_skips_validation_but_preserves_nil_and_unmarshalable_guards", func(t *testing.T) {
+		t.Parallel()
+
+		// Invalid headers & payload pass in default off mode
+		env, err := sc.NewOutboxEnvelope(
+			"",
+			"invalid-urn",
+			sc.OutboxOp("bad"),
+			-5,
+			time.Time{},
+			invalidPayload,
+			sc.WithTraceparent("bad-traceparent"),
+		)
+		require.NoError(t, err)
+		require.NotNil(t, env)
+		assert.Equal(t, "", env.OccurredAt)
+		assert.Equal(t, "bad-traceparent", env.Traceparent)
+
+		recBytes, err := sc.MarshalOutboxRecord(env)
+		require.NoError(t, err)
+		assert.True(t, json.Valid(recBytes))
+
+		payloadBytes, err := env.MarshalPayload()
+		require.NoError(t, err)
+		assert.True(t, json.Valid(payloadBytes))
+
+		// Explicit WithValidationMode(off) behaves identically
+		envOff, err := sc.NewOutboxEnvelope(
+			"",
+			"invalid-urn",
+			sc.OutboxOp("bad"),
+			-1,
+			time.Time{},
+			invalidPayload,
+			sc.WithValidationMode(sc.OutboxValidationOff),
+		)
+		require.NoError(t, err)
+		require.NotNil(t, envOff)
+
+		// nil envelope always fails closed
+		_, err = sc.MarshalOutboxRecord(nil, sc.WithValidationMode(sc.OutboxValidationOff))
+		require.Error(t, err)
+		var valErr *sc.ValidationError
+		require.ErrorAs(t, err, &valErr)
+		assert.Equal(t, "envelope", valErr.Field)
+		assert.Equal(t, "notNull", valErr.Constraint)
+
+		var nilEnv *sc.OutboxEnvelope
+		_, err = nilEnv.MarshalPayload(sc.WithValidationMode(sc.OutboxValidationOff))
+		require.Error(t, err)
+		require.ErrorAs(t, err, &valErr)
+		assert.Equal(t, "envelope", valErr.Field)
+		assert.Equal(t, "notNull", valErr.Constraint)
+
+		// Physically unmarshalable payload (math.NaN) still fails with redacted payload marker
+		nanEnv := &sc.OutboxEnvelope{
+			EventID:     "evt-nan",
+			ContractURN: "urn:supercargo:hub:contract:outbox-order:1.0.0",
+			Op:          sc.OutboxOpCreate,
+			OccurredAt:  "2026-12-08T05:00:00Z",
+			Payload:     map[string]any{"tok": "sensitive-val", "bad": math.NaN()},
+		}
+		_, err = sc.MarshalOutboxRecord(nanEnv)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "[REDACTED PAYLOAD]")
+		assert.NotContains(t, err.Error(), "sensitive-val")
+
+		_, err = nanEnv.MarshalPayload()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "[REDACTED PAYLOAD]")
+		assert.NotContains(t, err.Error(), "sensitive-val")
+	})
+
+	t.Run("observe_invokes_redacted_callback_and_succeeds", func(t *testing.T) {
+		t.Parallel()
+
+		authPrefix := "Bearer "
+		testCredMarker := "tok-obs-778899"
+		piiMarker := "obs-pii-user-no-domain"
+
+		var gotHeaderErr error
+		env, err := sc.NewOutboxEnvelope(
+			"evt-obs-1",
+			authPrefix+testCredMarker,
+			sc.OutboxOpCreate,
+			1,
+			pinnedOutboxTime,
+			outboxOrderPayload{
+				OrderID:       "ord-1",
+				CustomerEmail: piiMarker,
+			},
+			sc.WithValidationMode(sc.OutboxValidationObserve),
+			sc.WithOnValidationError(func(e error) { gotHeaderErr = e }),
+		)
+		require.NoError(t, err)
+		require.NotNil(t, env)
+		require.Error(t, gotHeaderErr)
+		assert.Contains(t, gotHeaderErr.Error(), "Bearer [REDACTED]")
+		assert.NotContains(t, gotHeaderErr.Error(), testCredMarker)
+
+		var gotPIIErr error
+		piiEnv := &sc.OutboxEnvelope{
+			EventID:     "evt-obs-pii",
+			ContractURN: "urn:supercargo:hub:contract:outbox-order:1.0.0",
+			Op:          sc.OutboxOpCreate,
+			Sequence:    1,
+			OccurredAt:  "2026-12-08T05:00:00Z",
+			Payload: outboxOrderPayload{
+				OrderID:       "ord-1",
+				CustomerEmail: piiMarker,
+			},
+		}
+		recBytes, err := sc.MarshalOutboxRecord(
+			piiEnv,
+			sc.WithValidationMode(sc.OutboxValidationObserve),
+			sc.WithOnValidationError(func(e error) { gotPIIErr = e }),
+		)
+		require.NoError(t, err)
+		assert.True(t, json.Valid(recBytes))
+		require.Error(t, gotPIIErr)
+		assert.Contains(t, gotPIIErr.Error(), "[REDACTED PII]")
+		assert.NotContains(t, gotPIIErr.Error(), piiMarker)
+
+		var gotPayloadErr error
+		payloadBytes, err := piiEnv.MarshalPayload(
+			sc.WithValidationMode(sc.OutboxValidationObserve),
+			sc.WithOnValidationError(func(e error) { gotPayloadErr = e }),
+		)
+		require.NoError(t, err)
+		assert.True(t, json.Valid(payloadBytes))
+		require.Error(t, gotPayloadErr)
+		assert.Contains(t, gotPayloadErr.Error(), "[REDACTED PII]")
+		assert.NotContains(t, gotPayloadErr.Error(), piiMarker)
+
+		// Nil callback in observe mode does not panic
+		_, err = sc.NewOutboxEnvelope(
+			"",
+			"bad",
+			sc.OutboxOp("x"),
+			-1,
+			time.Time{},
+			invalidPayload,
+			sc.WithValidationMode(sc.OutboxValidationObserve),
+		)
+		require.NoError(t, err)
+		_, err = sc.MarshalOutboxRecord(piiEnv, sc.WithValidationMode(sc.OutboxValidationObserve))
+		require.NoError(t, err)
+		_, err = piiEnv.MarshalPayload(sc.WithValidationMode(sc.OutboxValidationObserve))
+		require.NoError(t, err)
+
+		// Nil envelope and math.NaN still fail in observe mode
+		_, err = sc.MarshalOutboxRecord(nil, sc.WithValidationMode(sc.OutboxValidationObserve))
+		require.Error(t, err)
+
+		var nanObsErr error
+		nanEnv := &sc.OutboxEnvelope{
+			EventID:     "evt-obs-nan",
+			ContractURN: "urn:supercargo:hub:contract:outbox-order:1.0.0",
+			Op:          sc.OutboxOpCreate,
+			OccurredAt:  "2026-12-08T05:00:00Z",
+			Payload:     map[string]any{"x": math.NaN()},
+		}
+		_, err = sc.MarshalOutboxRecord(
+			nanEnv,
+			sc.WithValidationMode(sc.OutboxValidationObserve),
+			sc.WithOnValidationError(func(e error) { nanObsErr = e }),
+		)
+		require.Error(t, err)
+		require.Error(t, nanObsErr)
+		assert.Contains(t, err.Error(), "[REDACTED PAYLOAD]")
+	})
+
+	t.Run("strict_fails_closed_before_insert", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := sc.NewOutboxEnvelope(
+			"evt-strict",
+			"urn:supercargo:hub:contract:outbox-order:1.0.0",
+			sc.OutboxOpCreate,
+			1,
+			pinnedOutboxTime,
+			invalidPayload,
+			sc.WithValidationMode(sc.OutboxValidationStrict),
+		)
+		require.Error(t, err)
+
+		badEnv := &sc.OutboxEnvelope{
+			EventID:     "",
+			ContractURN: "urn:supercargo:hub:contract:outbox-order:1.0.0",
+			Op:          sc.OutboxOpCreate,
+			Sequence:    1,
+			OccurredAt:  "2026-12-08T05:00:00Z",
+			Payload:     invalidPayload,
+		}
+		_, err = sc.MarshalOutboxRecord(badEnv, sc.WithValidationMode(sc.OutboxValidationStrict))
+		require.Error(t, err)
+		_, err = badEnv.MarshalPayload(sc.WithValidationMode(sc.OutboxValidationStrict))
+		require.Error(t, err)
+	})
+}
+
+func TestOutboxValidationMode_EnvToggleAndPrecedence(t *testing.T) {
+	invalidEnv := &sc.OutboxEnvelope{
+		EventID:     "",
+		ContractURN: "urn:supercargo:hub:contract:outbox-order:1.0.0",
+		Op:          sc.OutboxOpCreate,
+		Sequence:    0,
+		OccurredAt:  "2026-12-08T05:00:00Z",
+		Payload: outboxOrderPayload{
+			OrderID:       "ord-1",
+			CustomerEmail: "buyer@example.com",
+		},
+	}
+
+	t.Run("env_strict_enforces_validation_without_code_changes", func(t *testing.T) {
+		t.Setenv(sc.OutboxValidationEnvVar, "strict")
+
+		_, err := sc.NewOutboxEnvelope(
+			"",
+			"urn:supercargo:hub:contract:outbox-order:1.0.0",
+			sc.OutboxOpCreate,
+			0,
+			pinnedOutboxTime,
+			invalidEnv.Payload,
+		)
+		require.Error(t, err)
+
+		_, err = sc.MarshalOutboxRecord(invalidEnv)
+		require.Error(t, err)
+
+		_, err = invalidEnv.MarshalPayload()
+		require.Error(t, err)
+
+		// Explicit WithValidationMode(off) overrides env=strict
+		env, err := sc.NewOutboxEnvelope(
+			"",
+			"urn:supercargo:hub:contract:outbox-order:1.0.0",
+			sc.OutboxOpCreate,
+			0,
+			pinnedOutboxTime,
+			invalidEnv.Payload,
+			sc.WithValidationMode(sc.OutboxValidationOff),
+		)
+		require.NoError(t, err)
+		require.NotNil(t, env)
+
+		_, err = sc.MarshalOutboxRecord(invalidEnv, sc.WithValidationMode(sc.OutboxValidationOff))
+		require.NoError(t, err)
+
+		_, err = invalidEnv.MarshalPayload(sc.WithValidationMode(sc.OutboxValidationOff))
+		require.NoError(t, err)
+	})
+
+	t.Run("env_observe_case_insensitive_and_trimmed", func(t *testing.T) {
+		t.Setenv(sc.OutboxValidationEnvVar, "  OBSERVE \t")
+
+		var callbackCount int
+		env, err := sc.NewOutboxEnvelope(
+			"",
+			"urn:supercargo:hub:contract:outbox-order:1.0.0",
+			sc.OutboxOpCreate,
+			0,
+			pinnedOutboxTime,
+			invalidEnv.Payload,
+			sc.WithOnValidationError(func(e error) {
+				if e != nil {
+					callbackCount++
+				}
+			}),
+		)
+		require.NoError(t, err)
+		require.NotNil(t, env)
+		assert.Equal(t, 1, callbackCount)
+
+		_, err = sc.MarshalOutboxRecord(invalidEnv, sc.WithOnValidationError(func(e error) {
+			if e != nil {
+				callbackCount++
+			}
+		}))
+		require.NoError(t, err)
+		assert.Equal(t, 2, callbackCount)
+
+		_, err = invalidEnv.MarshalPayload(sc.WithOnValidationError(func(e error) {
+			if e != nil {
+				callbackCount++
+			}
+		}))
+		require.NoError(t, err)
+		assert.Equal(t, 3, callbackCount)
+	})
+
+	t.Run("env_invalid_typo_falls_back_to_off", func(t *testing.T) {
+		t.Setenv(sc.OutboxValidationEnvVar, "invalid-typo")
+
+		env, err := sc.NewOutboxEnvelope(
+			"",
+			"bad-urn",
+			sc.OutboxOp("x"),
+			-1,
+			time.Time{},
+			invalidEnv.Payload,
+		)
+		require.NoError(t, err)
+		require.NotNil(t, env)
+
+		_, err = sc.MarshalOutboxRecord(invalidEnv)
+		require.NoError(t, err)
+
+		_, err = invalidEnv.MarshalPayload()
+		require.NoError(t, err)
+	})
+
+	t.Run("env_off_overridden_by_explicit_strict_and_direct_validate_unconditional", func(t *testing.T) {
+		t.Setenv(sc.OutboxValidationEnvVar, "off")
+
+		// Direct ValidateOutboxEnvelope is unconditional even when env=off
+		require.Error(t, sc.ValidateOutboxEnvelope(invalidEnv))
+		require.Error(t, sc.ValidateOutboxEnvelope(invalidEnv, sc.WithValidationMode(sc.OutboxValidationOff)))
+
+		// Explicit WithValidationMode(strict) overrides env=off
+		_, err := sc.NewOutboxEnvelope(
+			"",
+			"urn:supercargo:hub:contract:outbox-order:1.0.0",
+			sc.OutboxOpCreate,
+			0,
+			pinnedOutboxTime,
+			invalidEnv.Payload,
+			sc.WithValidationMode(sc.OutboxValidationStrict),
+		)
+		require.Error(t, err)
+
+		_, err = sc.MarshalOutboxRecord(invalidEnv, sc.WithValidationMode(sc.OutboxValidationStrict))
+		require.Error(t, err)
+
+		_, err = invalidEnv.MarshalPayload(sc.WithValidationMode(sc.OutboxValidationStrict))
+		require.Error(t, err)
+	})
 }

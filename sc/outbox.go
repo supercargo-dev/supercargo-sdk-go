@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"reflect"
 	"regexp"
 	"sort"
@@ -48,10 +49,40 @@ type OutboxEnvelope struct {
 	Traceparent string   `json:"traceparent,omitempty"`
 }
 
+// OutboxValidationMode controls runtime validation behavior for outbox constructors and marshalers.
+type OutboxValidationMode string
+
+const (
+	// OutboxValidationOff skips runtime envelope and payload validation (default for production hot paths).
+	OutboxValidationOff OutboxValidationMode = "off"
+	// OutboxValidationObserve runs full validation, invokes the OnValidationError callback with redacted errors,
+	// and still emits the envelope/JSON bytes without failing the operational write.
+	OutboxValidationObserve OutboxValidationMode = "observe"
+	// OutboxValidationStrict runs full validation and fails closed before SQL INSERT (ideal for CI/tests).
+	OutboxValidationStrict OutboxValidationMode = "strict"
+)
+
+// OutboxValidationEnvVar is the environment variable that configures default outbox validation mode
+// ("off", "observe", or "strict") when no explicit WithValidationMode option is supplied.
+const OutboxValidationEnvVar = "SUPERCARGO_OUTBOX_VALIDATION"
+
+// IsValid reports whether m is one of the closed canonical values ("off", "observe", "strict").
+func (m OutboxValidationMode) IsValid() bool {
+	return m == OutboxValidationOff || m == OutboxValidationObserve || m == OutboxValidationStrict
+}
+
+// String returns the canonical string representation for m.
+func (m OutboxValidationMode) String() string {
+	return string(m)
+}
+
 type outboxConfig struct {
-	traceparent   string
-	contractModel any
-	hasModel      bool
+	traceparent       string
+	contractModel     any
+	hasModel          bool
+	validationMode    OutboxValidationMode
+	hasValidationMode bool
+	onValidationError func(error)
 }
 
 // OutboxOption configures optional outbox envelope construction or validation behavior.
@@ -73,6 +104,60 @@ func WithContractModel(model any) OutboxOption {
 	}
 }
 
+// WithValidationMode explicitly sets the outbox validation mode, taking precedence over SUPERCARGO_OUTBOX_VALIDATION.
+func WithValidationMode(mode OutboxValidationMode) OutboxOption {
+	return func(c *outboxConfig) {
+		c.validationMode = mode
+		c.hasValidationMode = true
+	}
+}
+
+// WithOnValidationError registers a callback invoked with redacted validation errors in OutboxValidationObserve mode.
+func WithOnValidationError(fn func(error)) OutboxOption {
+	return func(c *outboxConfig) {
+		c.onValidationError = fn
+	}
+}
+
+func applyOutboxOptions(opts ...OutboxOption) outboxConfig {
+	var cfg outboxConfig
+	for _, opt := range opts {
+		if opt != nil {
+			opt(&cfg)
+		}
+	}
+	return cfg
+}
+
+func parseOutboxValidationMode(raw string) OutboxValidationMode {
+	normalized := OutboxValidationMode(strings.ToLower(strings.TrimSpace(raw)))
+	if normalized.IsValid() {
+		return normalized
+	}
+	return OutboxValidationOff
+}
+
+func resolveOutboxValidationMode(cfg *outboxConfig) OutboxValidationMode {
+	if cfg != nil && cfg.hasValidationMode {
+		return parseOutboxValidationMode(string(cfg.validationMode))
+	}
+	return parseOutboxValidationMode(os.Getenv(OutboxValidationEnvVar))
+}
+
+func applyOutboxValidationMode(env *OutboxEnvelope, cfg *outboxConfig) error {
+	switch resolveOutboxValidationMode(cfg) {
+	case OutboxValidationStrict:
+		return validateOutboxEnvelopeWithConfig(env, cfg)
+	case OutboxValidationObserve:
+		if err := validateOutboxEnvelopeWithConfig(env, cfg); err != nil && cfg.onValidationError != nil {
+			cfg.onValidationError(err)
+		}
+		return nil
+	default:
+		return nil
+	}
+}
+
 var (
 	outboxURNRegex         = regexp.MustCompile(`^urn:supercargo:[a-z0-9-]+:[a-z0-9_-]+:[a-z0-9.-]+(:[a-z0-9.-]+)*$`)
 	outboxTraceparentRegex = regexp.MustCompile(`^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$`)
@@ -86,8 +171,10 @@ const (
 	outboxAllZeroParentID    = "0000000000000000"
 )
 
-// NewOutboxEnvelope constructs and validates a canonical OutboxEnvelope.
-// occurredAt must be non-zero and is normalized to UTC RFC3339Nano.
+// NewOutboxEnvelope constructs a canonical OutboxEnvelope and applies the configured
+// validation mode (defaulting to OutboxValidationOff unless overridden by
+// SUPERCARGO_OUTBOX_VALIDATION or WithValidationMode).
+// Non-zero occurredAt values are normalized to UTC RFC3339Nano.
 func NewOutboxEnvelope(
 	eventID string,
 	contractURN string,
@@ -97,19 +184,11 @@ func NewOutboxEnvelope(
 	payload any,
 	opts ...OutboxOption,
 ) (*OutboxEnvelope, error) {
-	var cfg outboxConfig
-	for _, opt := range opts {
-		if opt != nil {
-			opt(&cfg)
-		}
-	}
+	cfg := applyOutboxOptions(opts...)
 
-	if occurredAt.IsZero() {
-		return nil, &ValidationError{
-			Field:      "occurred_at",
-			Constraint: "timestamp",
-			Reason:     "occurred_at cannot be zero",
-		}
+	var formattedTime string
+	if !occurredAt.IsZero() {
+		formattedTime = occurredAt.UTC().Format(time.RFC3339Nano)
 	}
 
 	env := &OutboxEnvelope{
@@ -117,21 +196,26 @@ func NewOutboxEnvelope(
 		ContractURN: contractURN,
 		Op:          op,
 		Sequence:    sequence,
-		OccurredAt:  occurredAt.UTC().Format(time.RFC3339Nano),
+		OccurredAt:  formattedTime,
 		Payload:     payload,
 		Traceparent: cfg.traceparent,
 	}
 
-	if err := ValidateOutboxEnvelope(env, opts...); err != nil {
+	if err := applyOutboxValidationMode(env, &cfg); err != nil {
 		return nil, err
 	}
 	return env, nil
 }
 
-// ValidateOutboxEnvelope validates envelope headers, payload JSON object structure,
+// ValidateOutboxEnvelope unconditionally validates envelope headers, payload JSON object structure,
 // contract URN compatibility, and payload constraints (full schema for "c"/"u",
-// primary-key enforcement for "d").
+// primary-key enforcement for "d"), ignoring OutboxValidationMode and SUPERCARGO_OUTBOX_VALIDATION.
 func ValidateOutboxEnvelope(env *OutboxEnvelope, opts ...OutboxOption) error {
+	cfg := applyOutboxOptions(opts...)
+	return validateOutboxEnvelopeWithConfig(env, &cfg)
+}
+
+func validateOutboxEnvelopeWithConfig(env *OutboxEnvelope, cfg *outboxConfig) error {
 	if env == nil {
 		return &ValidationError{
 			Field:      "envelope",
@@ -140,19 +224,12 @@ func ValidateOutboxEnvelope(env *OutboxEnvelope, opts ...OutboxOption) error {
 		}
 	}
 
-	var cfg outboxConfig
-	for _, opt := range opts {
-		if opt != nil {
-			opt(&cfg)
-		}
-	}
-
 	if err := validateOutboxHeaders(env); err != nil {
 		return err
 	}
 
 	var modelV *Validator
-	if cfg.hasModel {
+	if cfg != nil && cfg.hasModel {
 		var err error
 		modelV, err = resolveOutboxContractModel(cfg.contractModel, env.ContractURN)
 		if err != nil {
@@ -163,36 +240,40 @@ func ValidateOutboxEnvelope(env *OutboxEnvelope, opts ...OutboxOption) error {
 	return validateOutboxPayload(env, modelV)
 }
 
-// MarshalOutboxRecord validates env and serializes the complete envelope to
-// deterministic UTF-8 JSON bytes ready for database/sql or pgx insertion.
+// MarshalOutboxRecord applies the configured validation mode and serializes the complete
+// envelope to deterministic UTF-8 JSON bytes ready for database/sql or pgx insertion.
 func MarshalOutboxRecord(env *OutboxEnvelope, opts ...OutboxOption) ([]byte, error) {
-	if err := ValidateOutboxEnvelope(env, opts...); err != nil {
-		return nil, err
-	}
-	raw, err := json.Marshal(env)
-	if err != nil {
+	if env == nil {
 		return nil, &ValidationError{
-			Field:      "payload",
-			Constraint: "jsonObject",
-			Reason:     "failed to marshal outbox record: [REDACTED PAYLOAD]",
+			Field:      "envelope",
+			Constraint: "notNull",
+			Reason:     "outbox envelope cannot be nil",
 		}
 	}
-	return raw, nil
+	cfg := applyOutboxOptions(opts...)
+	if err := applyOutboxValidationMode(env, &cfg); err != nil {
+		return nil, err
+	}
+	return marshalRedactedJSON(env)
 }
 
-// MarshalPayload validates the envelope and serializes only Payload as a
+// MarshalPayload applies the configured validation mode and serializes only Payload as a
 // deterministic UTF-8 JSON object ready for relational JSONB column insertion.
 func (e *OutboxEnvelope) MarshalPayload(opts ...OutboxOption) (json.RawMessage, error) {
-	if err := ValidateOutboxEnvelope(e, opts...); err != nil {
+	if e == nil {
+		return nil, &ValidationError{
+			Field:      "envelope",
+			Constraint: "notNull",
+			Reason:     "outbox envelope cannot be nil",
+		}
+	}
+	cfg := applyOutboxOptions(opts...)
+	if err := applyOutboxValidationMode(e, &cfg); err != nil {
 		return nil, err
 	}
-	raw, err := json.Marshal(e.Payload)
+	raw, err := marshalRedactedJSON(e.Payload)
 	if err != nil {
-		return nil, &ValidationError{
-			Field:      "payload",
-			Constraint: "jsonObject",
-			Reason:     "failed to marshal outbox payload: [REDACTED PAYLOAD]",
-		}
+		return nil, err
 	}
 	return json.RawMessage(raw), nil
 }
