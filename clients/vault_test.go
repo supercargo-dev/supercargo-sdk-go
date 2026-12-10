@@ -1007,3 +1007,364 @@ func TestVaultClient_Subcutaneous_PerIdentifierFailClosed(t *testing.T) {
 		})
 	}
 }
+
+type subcutaneousVaultHarness struct {
+	conn             *grpc.ClientConn
+	interceptorCalls *atomic.Int32
+	mu               sync.Mutex
+	authHeaders      [][]string
+	traceHeaders     [][]string
+}
+
+func (h *subcutaneousVaultHarness) recordedAuthHeaders() [][]string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	out := make([][]string, len(h.authHeaders))
+	for i, vals := range h.authHeaders {
+		out[i] = append([]string(nil), vals...)
+	}
+	return out
+}
+
+func (h *subcutaneousVaultHarness) recordedTraceHeaders() [][]string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	out := make([][]string, len(h.traceHeaders))
+	for i, vals := range h.traceHeaders {
+		out[i] = append([]string(nil), vals...)
+	}
+	return out
+}
+
+func startSubcutaneousVaultHarness(t *testing.T, srv *mockVaultServer, validateAuth func(attempt int32, authHeader string) bool) *subcutaneousVaultHarness {
+	t.Helper()
+	lis := bufconn.Listen(1024 * 1024)
+	h := &subcutaneousVaultHarness{
+		interceptorCalls: &atomic.Int32{},
+	}
+
+	authInterceptor := func(
+		ctx context.Context,
+		req any,
+		info *grpc.UnaryServerInfo,
+		handler grpc.UnaryHandler,
+	) (any, error) {
+		attempt := h.interceptorCalls.Add(1)
+		md, ok := metadata.FromIncomingContext(ctx)
+		if !ok {
+			return nil, status.Error(codes.Unauthenticated, "missing authorization metadata")
+		}
+		vals := md.Get("authorization")
+		h.mu.Lock()
+		h.authHeaders = append(h.authHeaders, append([]string(nil), vals...))
+		h.traceHeaders = append(h.traceHeaders, append([]string(nil), md.Get("x-trace-id")...))
+		h.mu.Unlock()
+		if len(vals) == 0 {
+			return nil, status.Error(codes.Unauthenticated, "missing authorization header")
+		}
+		if len(vals) != 1 {
+			return nil, status.Errorf(codes.Unauthenticated, "duplicate authorization headers: %v", vals)
+		}
+		if !validateAuth(attempt, vals[0]) {
+			return nil, status.Errorf(codes.Unauthenticated, "invalid authorization header: %s", vals[0])
+		}
+		return handler(ctx, req)
+	}
+
+	s := grpc.NewServer(grpc.UnaryInterceptor(authInterceptor))
+	vaultv1.RegisterVaultServiceServer(s, srv)
+
+	go func() {
+		_ = s.Serve(lis)
+	}()
+
+	dialer := func(ctx context.Context, _ string) (net.Conn, error) {
+		return lis.DialContext(ctx)
+	}
+
+	conn, err := grpc.NewClient(
+		"passthrough://bufnet",
+		grpc.WithContextDialer(dialer),
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	require.NoError(t, err)
+	h.conn = conn
+
+	t.Cleanup(func() {
+		_ = conn.Close()
+		s.Stop()
+		_ = lis.Close()
+	})
+
+	return h
+}
+
+func TestVaultClient_NewDialErrorRedaction(t *testing.T) {
+	t.Parallel()
+	const dialSecret = "vault-dial-secret-token-1496"
+
+	client, err := clients.NewVaultClient(
+		"localhost:9090/Bearer "+dialSecret,
+		clients.WithInsecure(),
+		clients.WithToken(dialSecret),
+		clients.WithGRPCDialOptions(grpc.WithDefaultServiceConfig(`{"bad": "Bearer `+dialSecret+`"`)),
+	)
+	require.Error(t, err)
+	assert.Nil(t, client)
+	assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+	assert.NotContains(t, err.Error(), dialSecret)
+	for u := err; u != nil; u = errors.Unwrap(u) {
+		assert.NotContains(t, u.Error(), dialSecret)
+	}
+}
+
+func TestVaultClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing.T) {
+	t.Parallel()
+
+	makeCascades := func(n int) []*vaultv1.EntityCascade {
+		cascades := make([]*vaultv1.EntityCascade, n)
+		for i := range cascades {
+			cascades[i] = &vaultv1.EntityCascade{
+				ContextId: fmt.Sprintf("ctx-%d", i),
+				Identifiers: []*vaultv1.EntityIdentifier{
+					{Urn: "urn:supercargo:hub:entity:email", Value: fmt.Sprintf("u%d@example.com", i)},
+				},
+			}
+		}
+		return cascades
+	}
+
+	t.Run("rotating tokenProvider refreshes across UNAVAILABLE retries and multi-chunk BatchTokenize", func(t *testing.T) {
+		t.Parallel()
+		var rpcCalls atomic.Int32
+		mockSrv := &mockVaultServer{
+			customBatchTokenize: func(ctx context.Context, req *vaultv1.BatchTokenizeRequest) (*vaultv1.BatchTokenizeResponse, error) {
+				if rpcCalls.Add(1) == 1 {
+					return nil, status.Error(codes.Unavailable, "vault temporarily unavailable")
+				}
+				results := make([]*vaultv1.EntityCascadeResult, len(req.Cascades))
+				for i, c := range req.Cascades {
+					results[i] = &vaultv1.EntityCascadeResult{
+						ContextId: c.ContextId,
+						Tokens: map[string]string{
+							c.Identifiers[0].Urn + ":" + c.Identifiers[0].Value: "tok-" + c.ContextId,
+						},
+					}
+				}
+				return &vaultv1.BatchTokenizeResponse{Results: results}, nil
+			},
+		}
+
+		h := startSubcutaneousVaultHarness(t, mockSrv, func(attempt int32, authHeader string) bool {
+			return authHeader == fmt.Sprintf("Bearer rot-vault-tok-%d", attempt)
+		})
+
+		var tokenCalls atomic.Int32
+		client, err := clients.NewVaultClient(
+			"bufnet",
+			clients.WithGRPCConn(h.conn),
+			clients.WithChunkSize(2),
+			clients.WithMaxRetries(3),
+			clients.WithRetryDelay(1*time.Millisecond),
+			clients.WithTokenProvider(func(context.Context) (string, error) {
+				n := tokenCalls.Add(1)
+				return fmt.Sprintf("rot-vault-tok-%d", n), nil
+			}),
+		)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = client.Close() })
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		results, err := client.BatchTokenize(ctx, "urn:supercargo:hub:identity_domain:default", makeCascades(4))
+		require.NoError(t, err)
+		assert.Len(t, results, 4)
+		assert.Equal(t, int32(3), tokenCalls.Load())
+		assert.Equal(t, int32(3), h.interceptorCalls.Load())
+		assert.Equal(t, [][]string{
+			{"Bearer rot-vault-tok-1"},
+			{"Bearer rot-vault-tok-2"},
+			{"Bearer rot-vault-tok-3"},
+		}, h.recordedAuthHeaders())
+	})
+
+	t.Run("replaces pre-populated outgoing authorization metadata while preserving unrelated headers", func(t *testing.T) {
+		t.Parallel()
+		const freshToken = "fresh-vault-token-1496"
+		mockSrv := &mockVaultServer{}
+		h := startSubcutaneousVaultHarness(t, mockSrv, func(_ int32, authHeader string) bool {
+			return authHeader == "Bearer "+freshToken
+		})
+
+		client, err := clients.NewVaultClient(
+			"bufnet",
+			clients.WithGRPCConn(h.conn),
+			clients.WithTokenProvider(func(context.Context) (string, error) {
+				return freshToken, nil
+			}),
+		)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = client.Close() })
+
+		callerMD := metadata.Pairs(
+			"authorization", "Bearer stale-vault-1",
+			"authorization", "Bearer stale-vault-2",
+			"x-trace-id", "trace-vault-1496",
+		)
+		ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), callerMD), 5*time.Second)
+		defer cancel()
+
+		results, err := client.BatchTokenize(ctx, "urn:supercargo:hub:identity_domain:default", makeCascades(1))
+		require.NoError(t, err)
+		require.Len(t, results, 1)
+		assert.Equal(t, [][]string{{"Bearer " + freshToken}}, h.recordedAuthHeaders())
+		assert.Equal(t, [][]string{{"trace-vault-1496"}}, h.recordedTraceHeaders())
+		assert.Equal(t, []string{"Bearer stale-vault-1", "Bearer stale-vault-2"}, callerMD.Get("authorization"))
+	})
+
+	t.Run("tokenProvider status.Unavailable or empty token on retry or chunk 2 fails closed without retrying and scrubs prior tokens", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("status.Unavailable on retry attempt 2 fails closed and scrubs attempt 1 token", func(t *testing.T) {
+			t.Parallel()
+			const tok1 = "rot-vault-100"
+			const tok2 = "rot-vault-10"
+			mockSrv := &mockVaultServer{
+				customBatchTokenize: func(ctx context.Context, req *vaultv1.BatchTokenizeRequest) (*vaultv1.BatchTokenizeResponse, error) {
+					return nil, status.Error(codes.Unavailable, "transient vault error")
+				},
+			}
+			h := startSubcutaneousVaultHarness(t, mockSrv, func(_ int32, authHeader string) bool {
+				return authHeader == "Bearer "+tok1
+			})
+
+			var providerCalls atomic.Int32
+			client, err := clients.NewVaultClient(
+				"bufnet",
+				clients.WithGRPCConn(h.conn),
+				clients.WithMaxRetries(3),
+				clients.WithRetryDelay(1*time.Millisecond),
+				clients.WithTokenProvider(func(context.Context) (string, error) {
+					if providerCalls.Add(1) == 1 {
+						return tok1, nil
+					}
+					return tok2, status.Errorf(codes.Unavailable, "refresh failed citing %s and Bearer %s", tok1, tok2)
+				}),
+			)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = client.Close() })
+
+			_, err = client.BatchTokenize(context.Background(), "urn:supercargo:hub:identity_domain:default", makeCascades(1))
+			require.Error(t, err)
+			assert.Equal(t, int32(2), providerCalls.Load())
+			assert.Equal(t, int32(1), h.interceptorCalls.Load())
+			_, hasStatus := status.FromError(err)
+			assert.False(t, hasStatus)
+			assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+			assert.NotContains(t, err.Error(), tok1)
+			assert.NotContains(t, err.Error(), tok2)
+		})
+
+		t.Run("empty token on chunk 2 fails closed immediately", func(t *testing.T) {
+			t.Parallel()
+			const tok1 = "rot-vault-chunk1-tok"
+			mockSrv := &mockVaultServer{}
+			h := startSubcutaneousVaultHarness(t, mockSrv, func(_ int32, authHeader string) bool {
+				return authHeader == "Bearer "+tok1
+			})
+
+			var providerCalls atomic.Int32
+			client, err := clients.NewVaultClient(
+				"bufnet",
+				clients.WithGRPCConn(h.conn),
+				clients.WithChunkSize(2),
+				clients.WithMaxRetries(3),
+				clients.WithTokenProvider(func(context.Context) (string, error) {
+					if providerCalls.Add(1) == 1 {
+						return tok1, nil
+					}
+					return "   ", nil
+				}),
+			)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = client.Close() })
+
+			_, err = client.BatchTokenize(context.Background(), "urn:supercargo:hub:identity_domain:default", makeCascades(4))
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "token provider returned empty token")
+			assert.Equal(t, int32(2), providerCalls.Load())
+			assert.Equal(t, int32(1), h.interceptorCalls.Load())
+		})
+
+		t.Run("exhausted retries scrub overlapping rotating tokens and preserve status code", func(t *testing.T) {
+			t.Parallel()
+			const tok1 = "rot-vault-1"
+			const tok2 = "rot-vault-10"
+			mockSrv := &mockVaultServer{
+				customBatchTokenize: func(ctx context.Context, req *vaultv1.BatchTokenizeRequest) (*vaultv1.BatchTokenizeResponse, error) {
+					return nil, status.Errorf(codes.Unavailable, "vault saw %s and %s and Bearer %s", tok1, tok2, tok2)
+				},
+			}
+			h := startSubcutaneousVaultHarness(t, mockSrv, func(_ int32, _ string) bool { return true })
+
+			var providerCalls atomic.Int32
+			client, err := clients.NewVaultClient(
+				"bufnet",
+				clients.WithGRPCConn(h.conn),
+				clients.WithMaxRetries(2),
+				clients.WithRetryDelay(1*time.Millisecond),
+				clients.WithTokenProvider(func(context.Context) (string, error) {
+					if providerCalls.Add(1) == 1 {
+						return tok1, nil
+					}
+					return tok2, nil
+				}),
+			)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = client.Close() })
+
+			_, err = client.BatchTokenize(context.Background(), "urn:supercargo:hub:identity_domain:default", makeCascades(1))
+			require.Error(t, err)
+			assert.Equal(t, codes.Unavailable, status.Code(err))
+			assert.NotContains(t, err.Error(), tok1)
+			assert.NotContains(t, err.Error(), tok2)
+			assert.NotContains(t, err.Error(), "[REDACTED]0")
+			assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+		})
+
+		t.Run("context deadline during retry backoff preserves context.DeadlineExceeded and scrubs token", func(t *testing.T) {
+			t.Parallel()
+			const rotTok = "vault-backoff-secret-1496"
+			mockSrv := &mockVaultServer{
+				customBatchTokenize: func(ctx context.Context, req *vaultv1.BatchTokenizeRequest) (*vaultv1.BatchTokenizeResponse, error) {
+					return nil, status.Error(codes.Unavailable, "transient")
+				},
+			}
+			h := startSubcutaneousVaultHarness(t, mockSrv, func(_ int32, authHeader string) bool {
+				return authHeader == "Bearer "+rotTok
+			})
+
+			client, err := clients.NewVaultClient(
+				"bufnet",
+				clients.WithGRPCConn(h.conn),
+				clients.WithMaxRetries(3),
+				clients.WithRetryDelay(5*time.Second),
+				clients.WithTimeout(5*time.Second),
+				clients.WithTokenProvider(func(context.Context) (string, error) {
+					return rotTok, nil
+				}),
+			)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = client.Close() })
+
+			ctx, cancel := context.WithTimeout(context.Background(), 40*time.Millisecond)
+			defer cancel()
+
+			_, err = client.BatchTokenize(ctx, "urn:supercargo:hub:identity_domain:default", makeCascades(1))
+			require.Error(t, err)
+			assert.True(t, errors.Is(err, context.DeadlineExceeded))
+			assert.NotContains(t, err.Error(), rotTok)
+		})
+	})
+}
