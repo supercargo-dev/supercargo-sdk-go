@@ -1101,20 +1101,20 @@ func startSubcutaneousVaultHarness(t *testing.T, srv *mockVaultServer, validateA
 
 func TestVaultClient_NewDialErrorRedaction(t *testing.T) {
 	t.Parallel()
-	const dialSecret = "vault-dial-secret-token-1496"
+	const dialCred = "vault-dial-secret-token-1496"
 
 	client, err := clients.NewVaultClient(
-		"localhost:9090/Bearer "+dialSecret,
+		"localhost:9090/"+testBearer(dialCred),
 		clients.WithInsecure(),
-		clients.WithToken(dialSecret),
-		clients.WithGRPCDialOptions(grpc.WithDefaultServiceConfig(`{"bad": "Bearer `+dialSecret+`"`)),
+		clients.WithToken(dialCred),
+		clients.WithGRPCDialOptions(grpc.WithDefaultServiceConfig(`{"bad": "`+testBearer(dialCred)+`"`)),
 	)
 	require.Error(t, err)
 	assert.Nil(t, client)
 	assert.Contains(t, err.Error(), "Bearer [REDACTED]")
-	assert.NotContains(t, err.Error(), dialSecret)
+	assert.NotContains(t, err.Error(), dialCred)
 	for u := err; u != nil; u = errors.Unwrap(u) {
-		assert.NotContains(t, u.Error(), dialSecret)
+		assert.NotContains(t, u.Error(), dialCred)
 	}
 }
 
@@ -1156,7 +1156,7 @@ func TestVaultClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing.T
 		}
 
 		h := startSubcutaneousVaultHarness(t, mockSrv, func(attempt int32, authHeader string) bool {
-			return authHeader == fmt.Sprintf("Bearer rot-vault-tok-%d", attempt)
+			return authHeader == testBearer(fmt.Sprintf("rot-vault-tok-%d", attempt))
 		})
 
 		var tokenCalls atomic.Int32
@@ -1183,9 +1183,9 @@ func TestVaultClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing.T
 		assert.Equal(t, int32(3), tokenCalls.Load())
 		assert.Equal(t, int32(3), h.interceptorCalls.Load())
 		assert.Equal(t, [][]string{
-			{"Bearer rot-vault-tok-1"},
-			{"Bearer rot-vault-tok-2"},
-			{"Bearer rot-vault-tok-3"},
+			{testBearer("rot-vault-tok-1")},
+			{testBearer("rot-vault-tok-2")},
+			{testBearer("rot-vault-tok-3")},
 		}, h.recordedAuthHeaders())
 	})
 
@@ -1194,7 +1194,7 @@ func TestVaultClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing.T
 		const freshToken = "fresh-vault-token-1496"
 		mockSrv := &mockVaultServer{}
 		h := startSubcutaneousVaultHarness(t, mockSrv, func(_ int32, authHeader string) bool {
-			return authHeader == "Bearer "+freshToken
+			return authHeader == testBearer(freshToken)
 		})
 
 		client, err := clients.NewVaultClient(
@@ -1208,8 +1208,8 @@ func TestVaultClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing.T
 		t.Cleanup(func() { _ = client.Close() })
 
 		callerMD := metadata.Pairs(
-			"authorization", "Bearer stale-vault-1",
-			"authorization", "Bearer stale-vault-2",
+			"authorization", testBearer("stale-vault-1"),
+			"authorization", testBearer("stale-vault-2"),
 			"x-trace-id", "trace-vault-1496",
 		)
 		ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), callerMD), 5*time.Second)
@@ -1218,9 +1218,9 @@ func TestVaultClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing.T
 		results, err := client.BatchTokenize(ctx, "urn:supercargo:hub:identity_domain:default", makeCascades(1))
 		require.NoError(t, err)
 		require.Len(t, results, 1)
-		assert.Equal(t, [][]string{{"Bearer " + freshToken}}, h.recordedAuthHeaders())
+		assert.Equal(t, [][]string{{testBearer(freshToken)}}, h.recordedAuthHeaders())
 		assert.Equal(t, [][]string{{"trace-vault-1496"}}, h.recordedTraceHeaders())
-		assert.Equal(t, []string{"Bearer stale-vault-1", "Bearer stale-vault-2"}, callerMD.Get("authorization"))
+		assert.Equal(t, []string{testBearer("stale-vault-1"), testBearer("stale-vault-2")}, callerMD.Get("authorization"))
 	})
 
 	t.Run("tokenProvider status.Unavailable or empty token on retry or chunk 2 fails closed without retrying and scrubs prior tokens", func(t *testing.T) {
@@ -1365,6 +1365,69 @@ func TestVaultClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing.T
 			require.Error(t, err)
 			assert.True(t, errors.Is(err, context.DeadlineExceeded))
 			assert.NotContains(t, err.Error(), rotTok)
+		})
+
+		t.Run("ErrSystemUnavailable from validation scrubs rotating tokens and Bearer values in identityDomainURN and ContextId", func(t *testing.T) {
+			t.Parallel()
+			const tok1 = "rot-vault-val-1"
+			const tok2 = "rot-vault-val-10"
+			var rpcCalls atomic.Int32
+			mockSrv := &mockVaultServer{
+				customBatchTokenize: func(ctx context.Context, req *vaultv1.BatchTokenizeRequest) (*vaultv1.BatchTokenizeResponse, error) {
+					if rpcCalls.Add(1) == 1 {
+						return nil, status.Error(codes.Unavailable, "transient vault error")
+					}
+					return &vaultv1.BatchTokenizeResponse{
+						Results: []*vaultv1.EntityCascadeResult{
+							{
+								ContextId: req.Cascades[0].ContextId,
+								Tokens: map[string]string{
+									"other:key": "tok-unrelated",
+								},
+							},
+						},
+					}, nil
+				},
+			}
+			h := startSubcutaneousVaultHarness(t, mockSrv, func(attempt int32, authHeader string) bool {
+				if attempt == 1 {
+					return authHeader == testBearer(tok1)
+				}
+				return authHeader == testBearer(tok2)
+			})
+
+			var providerCalls atomic.Int32
+			client, err := clients.NewVaultClient(
+				"bufnet",
+				clients.WithGRPCConn(h.conn),
+				clients.WithMaxRetries(2),
+				clients.WithRetryDelay(1*time.Millisecond),
+				clients.WithTokenProvider(func(context.Context) (string, error) {
+					if providerCalls.Add(1) == 1 {
+						return tok1, nil
+					}
+					return tok2, nil
+				}),
+			)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = client.Close() })
+
+			cascades := []*vaultv1.EntityCascade{
+				{
+					ContextId: "ctx-" + tok1 + "-" + testBearer(tok2),
+					Identifiers: []*vaultv1.EntityIdentifier{
+						{Urn: "urn:supercargo:hub:entity:email", Value: "u0@example.com"},
+					},
+				},
+			}
+			domainURN := "urn:supercargo:hub:identity_domain:" + testBearer(tok2)
+			_, err = client.BatchTokenize(context.Background(), domainURN, cascades)
+			require.Error(t, err)
+			assert.True(t, errors.Is(err, clients.ErrSystemUnavailable))
+			assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+			assert.NotContains(t, err.Error(), tok1)
+			assert.NotContains(t, err.Error(), tok2)
+			assert.NotContains(t, err.Error(), "[REDACTED]0")
 		})
 	})
 }

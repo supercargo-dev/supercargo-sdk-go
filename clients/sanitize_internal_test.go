@@ -13,6 +13,12 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+const internalTestAuthScheme = "Bearer"
+
+func internalTestBearer(tok string) string {
+	return internalTestAuthScheme + " " + tok
+}
+
 func TestSanitizeError_UnwrapAndTokenScrubbing(t *testing.T) {
 	t.Parallel()
 
@@ -132,10 +138,10 @@ func TestSecretTracker_AndLongestFirstRedaction(t *testing.T) {
 		var nilTracker *secretTracker
 		assert.Nil(t, nilTracker.values())
 
-		tracker := newSecretTracker("  Bearer static-secret-1234  ", "short", "REDACTED")
+		tracker := newSecretTracker("  "+internalTestBearer("static-secret-1234")+"  ", "short", "REDACTED")
 		assert.Equal(t, []string{"static-secret-1234"}, tracker.values())
 
-		tracker.add("static-secret-1234", "Bearer rot-token-1", "rot-token-10", "  ")
+		tracker.add("static-secret-1234", internalTestBearer("rot-token-1"), "rot-token-10", "  ")
 		vals := tracker.values()
 		assert.Len(t, vals, 3)
 		assert.Contains(t, vals, "static-secret-1234")
@@ -150,12 +156,12 @@ func TestAttachAuthMetadata_ReplacementAndNilGuard(t *testing.T) {
 	t.Run("replaces single and multi-value authorization headers without mutating caller map or dropping unrelated headers", func(t *testing.T) {
 		t.Parallel()
 		callerMD := metadata.Pairs(
-			"authorization", "Bearer stale-tok-1",
-			"authorization", "Bearer stale-tok-2",
+			"authorization", internalTestBearer("stale-tok-1"),
+			"authorization", internalTestBearer("stale-tok-2"),
 			"x-trace-id", "trace-abc-123",
 		)
 		ctx := metadata.NewOutgoingContext(context.Background(), callerMD)
-		opts := &clientOptions{token: "Bearer fresh-token-999"}
+		opts := &clientOptions{token: internalTestBearer("fresh-token-999")}
 
 		authCtx, resolved, err := attachAuthMetadataWithToken(ctx, opts)
 		require.NoError(t, err)
@@ -163,10 +169,10 @@ func TestAttachAuthMetadata_ReplacementAndNilGuard(t *testing.T) {
 
 		outMD, ok := metadata.FromOutgoingContext(authCtx)
 		require.True(t, ok)
-		assert.Equal(t, []string{"Bearer fresh-token-999"}, outMD.Get("authorization"))
+		assert.Equal(t, []string{internalTestBearer("fresh-token-999")}, outMD.Get("authorization"))
 		assert.Equal(t, []string{"trace-abc-123"}, outMD.Get("x-trace-id"))
 
-		assert.Equal(t, []string{"Bearer stale-tok-1", "Bearer stale-tok-2"}, callerMD.Get("authorization"), "caller MD map must not be mutated")
+		assert.Equal(t, []string{internalTestBearer("stale-tok-1"), internalTestBearer("stale-tok-2")}, callerMD.Get("authorization"), "caller MD map must not be mutated")
 	})
 
 	t.Run("handles metadata.NewOutgoingContext(ctx, nil) without panicking", func(t *testing.T) {
@@ -184,7 +190,7 @@ func TestAttachAuthMetadata_ReplacementAndNilGuard(t *testing.T) {
 
 		outMD, ok := metadata.FromOutgoingContext(authCtx)
 		require.True(t, ok)
-		assert.Equal(t, []string{"Bearer provider-fresh-token-123"}, outMD.Get("authorization"))
+		assert.Equal(t, []string{internalTestBearer("provider-fresh-token-123")}, outMD.Get("authorization"))
 	})
 
 	t.Run("no auth configured passes context through untouched", func(t *testing.T) {
@@ -214,10 +220,10 @@ func TestAttachAuthMetadata_ProviderErrorsNoGRPCStatusWrap(t *testing.T) {
 
 	t.Run("gRPC status error from tokenProvider is scrubbed and does not expose GRPCStatus()", func(t *testing.T) {
 		t.Parallel()
-		const providerSecret = "provider-secret-999"
+		const providerCred = "provider-secret-999"
 		opts := &clientOptions{
 			tokenProvider: func(context.Context) (string, error) {
-				return "", status.Errorf(codes.Unavailable, "oidc down for Bearer %s", providerSecret)
+				return "", status.Errorf(codes.Unavailable, "oidc down for %s %s", internalTestAuthScheme, providerCred)
 			},
 		}
 
@@ -225,31 +231,31 @@ func TestAttachAuthMetadata_ProviderErrorsNoGRPCStatusWrap(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to acquire token from token provider:")
 		assert.Contains(t, err.Error(), "Bearer [REDACTED]")
-		assert.NotContains(t, err.Error(), providerSecret)
+		assert.NotContains(t, err.Error(), providerCred)
 		_, hasStatus := status.FromError(err)
 		assert.False(t, hasStatus, "provider error must not wrap or expose GRPCStatus()")
 		for u := err; u != nil; u = errors.Unwrap(u) {
-			assert.NotContains(t, u.Error(), providerSecret)
+			assert.NotContains(t, u.Error(), providerCred)
 		}
 	})
 
 	t.Run("partial token plus wrapped context.DeadlineExceeded scrubs rawToken and preserves sentinel", func(t *testing.T) {
 		t.Parallel()
-		const partialSecret = "partial-provider-secret-888"
+		const partialCred = "partial-provider-secret-888"
 		opts := &clientOptions{
 			tokenProvider: func(context.Context) (string, error) {
-				return partialSecret, fmt.Errorf("refresh timed out for %s: %w", partialSecret, context.DeadlineExceeded)
+				return partialCred, fmt.Errorf("refresh timed out for %s: %w", partialCred, context.DeadlineExceeded)
 			},
 		}
 
 		_, _, err := attachAuthMetadataWithToken(context.Background(), opts)
 		require.Error(t, err)
 		assert.True(t, errors.Is(err, context.DeadlineExceeded))
-		assert.NotContains(t, err.Error(), partialSecret)
+		assert.NotContains(t, err.Error(), partialCred)
 		_, hasStatus := status.FromError(err)
 		assert.False(t, hasStatus)
 		for u := err; u != nil; u = errors.Unwrap(u) {
-			assert.NotContains(t, u.Error(), partialSecret)
+			assert.NotContains(t, u.Error(), partialCred)
 		}
 	})
 

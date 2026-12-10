@@ -203,34 +203,54 @@ func validateCascadeResult(identityDomainURN string, idx int, cascade *vaultv1.E
 	if result == nil {
 		return fmt.Errorf("%w: nil cascade result at index %d", ErrSystemUnavailable, idx)
 	}
-	safeExpectedCtx := redactCredentials(cascade.ContextId, secrets...)
-	safeGotCtx := redactCredentials(result.ContextId, secrets...)
 	if result.ContextId != cascade.ContextId {
-		return fmt.Errorf("%w: vault response context_id mismatch: expected '%s', got '%s'", ErrSystemUnavailable, safeExpectedCtx, safeGotCtx)
+		return fmt.Errorf(
+			"%w: vault response context_id mismatch: expected '%s', got '%s'",
+			ErrSystemUnavailable,
+			redactCredentials(cascade.ContextId, secrets...),
+			redactCredentials(result.ContextId, secrets...),
+		)
 	}
 	if len(cascade.Identifiers) == 0 {
 		return nil
 	}
 	if len(result.Tokens) == 0 {
-		return fmt.Errorf("%w: fail-closed: vault returned empty token mapping for cascade context_id '%s' (remediation: verify Vault service health and identity domain salt configuration)", ErrSystemUnavailable, safeExpectedCtx)
+		return fmt.Errorf(
+			"%w: fail-closed: vault returned empty token mapping for cascade context_id '%s' (remediation: verify Vault service health and identity domain salt configuration)",
+			ErrSystemUnavailable,
+			redactCredentials(cascade.ContextId, secrets...),
+		)
 	}
 
-	safeDomainURN := redactCredentials(identityDomainURN, secrets...)
 	for _, ident := range cascade.Identifiers {
-		urn := "unknown"
-		if ident != nil && strings.TrimSpace(ident.Urn) != "" {
-			urn = redactCredentials(ident.Urn, secrets...)
-		}
 		if ident == nil || strings.TrimSpace(ident.Value) == "" {
-			return fmt.Errorf("%w: fail-closed: invalid or empty identifier '%s' [MASKED] in cascade context_id '%s' (remediation: provide non-empty entity URN and identifier value)", ErrSystemUnavailable, urn, safeExpectedCtx)
+			return fmt.Errorf(
+				"%w: fail-closed: invalid or empty identifier '%s' [MASKED] in cascade context_id '%s' (remediation: provide non-empty entity URN and identifier value)",
+				ErrSystemUnavailable,
+				redactIdentifierURN(ident, secrets...),
+				redactCredentials(cascade.ContextId, secrets...),
+			)
 		}
 
 		tok, ok := resolveIdentifierToken(result.Tokens, ident, cascade.Identifiers)
 		if !ok || !isValidToken(tok) {
-			return fmt.Errorf("%w: fail-closed: vault returned missing or invalid token for cascade context_id '%s', identifier '%s' [MASKED] in domain '%s' (remediation: verify Vault service health, identity domain salt configuration, and BatchTokenize response integrity)", ErrSystemUnavailable, safeExpectedCtx, urn, safeDomainURN)
+			return fmt.Errorf(
+				"%w: fail-closed: vault returned missing or invalid token for cascade context_id '%s', identifier '%s' [MASKED] in domain '%s' (remediation: verify Vault service health, identity domain salt configuration, and BatchTokenize response integrity)",
+				ErrSystemUnavailable,
+				redactCredentials(cascade.ContextId, secrets...),
+				redactIdentifierURN(ident, secrets...),
+				redactCredentials(identityDomainURN, secrets...),
+			)
 		}
 	}
 	return nil
+}
+
+func redactIdentifierURN(ident *vaultv1.EntityIdentifier, secrets ...string) string {
+	if ident == nil || strings.TrimSpace(ident.Urn) == "" {
+		return "unknown"
+	}
+	return redactCredentials(ident.Urn, secrets...)
 }
 
 func resolveIdentifierToken(tokens map[string]string, ident *vaultv1.EntityIdentifier, allIdentifiers []*vaultv1.EntityIdentifier) (string, bool) {

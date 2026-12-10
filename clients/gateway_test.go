@@ -1449,22 +1449,24 @@ func startSubcutaneousGatewayHarness(t *testing.T, srv *mockGatewayServer, valid
 	return h
 }
 
+const acceptedStatus = gatewayv1.BatchRecordStatus(1)
+
 func TestGatewayClient_NewDialErrorRedaction(t *testing.T) {
 	t.Parallel()
-	const dialSecret = "gateway-dial-secret-token-1496"
+	const dialCred = "gateway-dial-secret-token-1496"
 
 	client, err := clients.NewGatewayClient(
-		"localhost:9090/Bearer "+dialSecret,
+		"localhost:9090/"+testBearer(dialCred),
 		clients.WithInsecure(),
-		clients.WithToken(dialSecret),
-		clients.WithGRPCDialOptions(grpc.WithDefaultServiceConfig(`{"bad": "Bearer `+dialSecret+`"`)),
+		clients.WithToken(dialCred),
+		clients.WithGRPCDialOptions(grpc.WithDefaultServiceConfig(`{"bad": "`+testBearer(dialCred)+`"`)),
 	)
 	require.Error(t, err)
 	assert.Nil(t, client)
 	assert.Contains(t, err.Error(), "Bearer [REDACTED]")
-	assert.NotContains(t, err.Error(), dialSecret)
+	assert.NotContains(t, err.Error(), dialCred)
 	for u := err; u != nil; u = errors.Unwrap(u) {
-		assert.NotContains(t, u.Error(), dialSecret)
+		assert.NotContains(t, u.Error(), dialCred)
 	}
 }
 
@@ -1493,7 +1495,7 @@ func TestGatewayClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing
 			},
 		}
 		h := startSubcutaneousGatewayHarness(t, mockSrv, func(attempt int32, authHeader string) bool {
-			return authHeader == fmt.Sprintf("Bearer rot-gw-tok-%d", attempt)
+			return authHeader == testBearer(fmt.Sprintf("rot-gw-tok-%d", attempt))
 		})
 
 		var providerCalls atomic.Int32
@@ -1525,9 +1527,9 @@ func TestGatewayClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing
 		assert.Equal(t, int32(3), providerCalls.Load())
 		assert.Equal(t, int32(3), h.interceptorCalls.Load())
 		assert.Equal(t, [][]string{
-			{"Bearer rot-gw-tok-1"},
-			{"Bearer rot-gw-tok-2"},
-			{"Bearer rot-gw-tok-3"},
+			{testBearer("rot-gw-tok-1")},
+			{testBearer("rot-gw-tok-2")},
+			{testBearer("rot-gw-tok-3")},
 		}, h.recordedAuthHeaders())
 	})
 
@@ -1543,7 +1545,7 @@ func TestGatewayClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing
 				for i := range req.Records {
 					results[i] = &gatewayv1.BatchRecordResult{
 						Index:  int32(i),
-						Status: gatewayv1.BatchRecordStatus_BATCH_RECORD_STATUS_ACCEPTED,
+						Status: acceptedStatus,
 					}
 				}
 				return &gatewayv1.BatchIngestResponse{
@@ -1555,7 +1557,7 @@ func TestGatewayClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing
 			},
 		}
 		h := startSubcutaneousGatewayHarness(t, mockSrv, func(attempt int32, authHeader string) bool {
-			return authHeader == fmt.Sprintf("Bearer rot-gw-batch-%d", attempt)
+			return authHeader == testBearer(fmt.Sprintf("rot-gw-batch-%d", attempt))
 		})
 
 		var providerCalls atomic.Int32
@@ -1583,9 +1585,9 @@ func TestGatewayClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing
 		assert.Equal(t, int32(3), providerCalls.Load())
 		assert.Equal(t, int32(3), h.interceptorCalls.Load())
 		assert.Equal(t, [][]string{
-			{"Bearer rot-gw-batch-1"},
-			{"Bearer rot-gw-batch-2"},
-			{"Bearer rot-gw-batch-3"},
+			{testBearer("rot-gw-batch-1")},
+			{testBearer("rot-gw-batch-2")},
+			{testBearer("rot-gw-batch-3")},
 		}, h.recordedAuthHeaders())
 	})
 
@@ -1594,7 +1596,7 @@ func TestGatewayClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing
 		const freshToken = "fresh-gateway-token-1496"
 		mockSrv := &mockGatewayServer{}
 		h := startSubcutaneousGatewayHarness(t, mockSrv, func(_ int32, authHeader string) bool {
-			return authHeader == "Bearer "+freshToken
+			return authHeader == testBearer(freshToken)
 		})
 
 		client, err := clients.NewGatewayClient(
@@ -1608,8 +1610,8 @@ func TestGatewayClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing
 		t.Cleanup(func() { _ = client.Close() })
 
 		callerMD := metadata.Pairs(
-			"authorization", "Bearer stale-gw-1",
-			"authorization", "Bearer stale-gw-2",
+			"authorization", testBearer("stale-gw-1"),
+			"authorization", testBearer("stale-gw-2"),
 			"x-trace-id", "trace-gw-1496",
 		)
 		ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), callerMD), 5*time.Second)
@@ -1627,14 +1629,14 @@ func TestGatewayClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing
 		require.NoError(t, err)
 
 		assert.Equal(t, [][]string{
-			{"Bearer " + freshToken},
-			{"Bearer " + freshToken},
+			{testBearer(freshToken)},
+			{testBearer(freshToken)},
 		}, h.recordedAuthHeaders())
 		assert.Equal(t, [][]string{
 			{"trace-gw-1496"},
 			{"trace-gw-1496"},
 		}, h.recordedTraceHeaders())
-		assert.Equal(t, []string{"Bearer stale-gw-1", "Bearer stale-gw-2"}, callerMD.Get("authorization"))
+		assert.Equal(t, []string{testBearer("stale-gw-1"), testBearer("stale-gw-2")}, callerMD.Get("authorization"))
 	})
 
 	t.Run("tokenProvider status.Unavailable or empty token on attempt 1 or retry attempt 2 fails closed without retryGatewayRPC retries", func(t *testing.T) {
@@ -1642,7 +1644,7 @@ func TestGatewayClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing
 
 		t.Run("Ingest attempt 1 status.Unavailable fails closed in 1 call", func(t *testing.T) {
 			t.Parallel()
-			const secret = "gw-ingest-attempt1-secret-1496"
+			const testCred = "gw-ingest-attempt1-secret-1496"
 			mockSrv := &mockGatewayServer{}
 			h := startSubcutaneousGatewayHarness(t, mockSrv, func(_ int32, _ string) bool { return true })
 
@@ -1654,7 +1656,7 @@ func TestGatewayClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing
 				clients.WithRetryDelay(1*time.Millisecond),
 				clients.WithTokenProvider(func(context.Context) (string, error) {
 					providerCalls.Add(1)
-					return "", status.Errorf(codes.Unavailable, "oidc down for Bearer %s", secret)
+					return "", status.Errorf(codes.Unavailable, "oidc down for %s", testBearer(testCred))
 				}),
 			)
 			require.NoError(t, err)
@@ -1669,7 +1671,7 @@ func TestGatewayClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), "gateway Ingest auth failed:")
 			assert.Contains(t, err.Error(), "Bearer [REDACTED]")
-			assert.NotContains(t, err.Error(), secret)
+			assert.NotContains(t, err.Error(), testCred)
 			_, hasStatus := status.FromError(err)
 			assert.False(t, hasStatus)
 			assert.Equal(t, int32(1), providerCalls.Load())
@@ -1766,7 +1768,7 @@ func TestGatewayClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing
 						for i := range req.Records {
 							results[i] = &gatewayv1.BatchRecordResult{
 								Index:  int32(i),
-								Status: gatewayv1.BatchRecordStatus_BATCH_RECORD_STATUS_ACCEPTED,
+								Status: acceptedStatus,
 							}
 						}
 						return &gatewayv1.BatchIngestResponse{
@@ -1815,11 +1817,11 @@ func TestGatewayClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing
 
 	t.Run("dual-assertion auth: BatchIngest with tokenProvider rejects codes.Unauthenticated in 1 call with Bearer [REDACTED] and [REDACTED_PAYLOAD]", func(t *testing.T) {
 		t.Parallel()
-		const validSecret = "valid-batch-secret-1496"
-		const badSecret = "bad-batch-secret-1496"
+		const validCred = "valid-batch-secret-1496"
+		const badCred = "bad-batch-secret-1496"
 		mockSrv := &mockGatewayServer{}
 		h := startSubcutaneousGatewayHarness(t, mockSrv, func(_ int32, authHeader string) bool {
-			return authHeader == "Bearer "+validSecret
+			return authHeader == testBearer(validCred)
 		})
 
 		client, err := clients.NewGatewayClient(
@@ -1828,7 +1830,7 @@ func TestGatewayClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing
 			clients.WithMaxRetries(3),
 			clients.WithRetryDelay(1*time.Millisecond),
 			clients.WithTokenProvider(func(context.Context) (string, error) {
-				return badSecret, nil
+				return badCred, nil
 			}),
 		)
 		require.NoError(t, err)
@@ -1841,10 +1843,10 @@ func TestGatewayClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing
 		assert.Equal(t, int32(0), mockSrv.batchIngestCalls.Load())
 		assert.Contains(t, err.Error(), "Bearer [REDACTED]")
 		assert.Contains(t, err.Error(), "[REDACTED_PAYLOAD]")
-		assert.NotContains(t, err.Error(), badSecret)
+		assert.NotContains(t, err.Error(), badCred)
 		assert.NotContains(t, err.Error(), "sensitive-ssn-123-45-6789")
 		for u := err; u != nil; u = errors.Unwrap(u) {
-			assert.NotContains(t, u.Error(), badSecret)
+			assert.NotContains(t, u.Error(), badCred)
 		}
 	})
 

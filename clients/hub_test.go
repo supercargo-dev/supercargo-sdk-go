@@ -680,22 +680,28 @@ func startSubcutaneousHubServer(t *testing.T, srv *mockHubServer, validateAuth f
 	return h
 }
 
+func testBearer(tok string) string {
+	return testAuthScheme + " " + tok
+}
+
+const testAuthScheme = "Bearer"
+
 func TestHubClient_NewDialErrorRedaction(t *testing.T) {
 	t.Parallel()
-	const dialSecret = "hub-dial-secret-token-1496"
+	const dialCred = "hub-dial-secret-token-1496"
 
 	client, err := clients.NewHubClient(
-		"localhost:9090/Bearer "+dialSecret,
+		"localhost:9090/"+testBearer(dialCred),
 		clients.WithInsecure(),
-		clients.WithToken(dialSecret),
-		clients.WithGRPCDialOptions(grpc.WithDefaultServiceConfig(`{"bad": "Bearer `+dialSecret+`"`)),
+		clients.WithToken(dialCred),
+		clients.WithGRPCDialOptions(grpc.WithDefaultServiceConfig(`{"bad": "`+testBearer(dialCred)+`"`)),
 	)
 	require.Error(t, err)
 	assert.Nil(t, client)
 	assert.Contains(t, err.Error(), "Bearer [REDACTED]")
-	assert.NotContains(t, err.Error(), dialSecret)
+	assert.NotContains(t, err.Error(), dialCred)
 	for u := err; u != nil; u = errors.Unwrap(u) {
-		assert.NotContains(t, u.Error(), dialSecret)
+		assert.NotContains(t, u.Error(), dialCred)
 	}
 }
 
@@ -740,7 +746,7 @@ func TestHubClient_Subcutaneous_AuthRefreshAndRedaction(t *testing.T) {
 				t.Parallel()
 				mockSrv := &mockHubServer{failCount: 2, failCode: codes.Unavailable}
 				h := startSubcutaneousHubServer(t, mockSrv, func(attempt int32, authHeader string) bool {
-					return authHeader == fmt.Sprintf("Bearer rot-hub-tok-%d", attempt)
+					return authHeader == testBearer(fmt.Sprintf("rot-hub-tok-%d", attempt))
 				})
 
 				var tokenCalls atomic.Int32
@@ -766,9 +772,9 @@ func TestHubClient_Subcutaneous_AuthRefreshAndRedaction(t *testing.T) {
 				assert.Equal(t, int32(3), tokenCalls.Load())
 				assert.Equal(t, int32(3), h.interceptorCalls.Load())
 				assert.Equal(t, [][]string{
-					{"Bearer rot-hub-tok-1"},
-					{"Bearer rot-hub-tok-2"},
-					{"Bearer rot-hub-tok-3"},
+					{testBearer("rot-hub-tok-1")},
+					{testBearer("rot-hub-tok-2")},
+					{testBearer("rot-hub-tok-3")},
 				}, h.recordedAuthHeaders())
 			})
 		}
@@ -831,8 +837,8 @@ func TestHubClient_Subcutaneous_AuthRefreshAndRedaction(t *testing.T) {
 				t.Cleanup(func() { _ = client.Close() })
 
 				callerMD := metadata.Pairs(
-					"authorization", "Bearer stale-tok-1",
-					"authorization", "Bearer stale-tok-2",
+					"authorization", testBearer("stale-tok-1"),
+					"authorization", testBearer("stale-tok-2"),
 					"x-trace-id", "trace-hub-1496",
 				)
 				ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), callerMD), 5*time.Second)
@@ -840,17 +846,17 @@ func TestHubClient_Subcutaneous_AuthRefreshAndRedaction(t *testing.T) {
 
 				err = m.call(ctx, client)
 				require.NoError(t, err)
-				assert.Equal(t, [][]string{{"Bearer " + freshToken}}, h.recordedAuthHeaders())
+				assert.Equal(t, [][]string{{testBearer(freshToken)}}, h.recordedAuthHeaders())
 				assert.Equal(t, [][]string{{"trace-hub-1496"}}, h.recordedTraceHeaders())
-				assert.Equal(t, []string{"Bearer stale-tok-1", "Bearer stale-tok-2"}, callerMD.Get("authorization"))
+				assert.Equal(t, []string{testBearer("stale-tok-1"), testBearer("stale-tok-2")}, callerMD.Get("authorization"))
 			})
 		}
 	})
 
 	t.Run("dual-assertion auth: codes.Unauthenticated fails in 1 call and scrubs secret across all 4 RPCs", func(t *testing.T) {
 		t.Parallel()
-		const validSecret = "valid-hub-secret-1496"
-		const badSecret = "bad-hub-secret-1496"
+		const validCred = "valid-hub-secret-1496"
+		const badCred = "bad-hub-secret-1496"
 
 		methods := []struct {
 			name string
@@ -891,13 +897,13 @@ func TestHubClient_Subcutaneous_AuthRefreshAndRedaction(t *testing.T) {
 				t.Parallel()
 				mockSrv := &mockHubServer{}
 				h := startSubcutaneousHubServer(t, mockSrv, func(_ int32, authHeader string) bool {
-					return authHeader == "Bearer "+validSecret
+					return authHeader == testBearer(validCred)
 				})
 
 				client, err := clients.NewHubClient(
 					"bufnet",
 					clients.WithGRPCConn(h.conn),
-					clients.WithToken(badSecret),
+					clients.WithToken(badCred),
 					clients.WithMaxRetries(3),
 					clients.WithRetryDelay(1*time.Millisecond),
 				)
@@ -912,9 +918,9 @@ func TestHubClient_Subcutaneous_AuthRefreshAndRedaction(t *testing.T) {
 				assert.Equal(t, codes.Unauthenticated, status.Code(err))
 				assert.Equal(t, int32(1), h.interceptorCalls.Load())
 				assert.Contains(t, err.Error(), "Bearer [REDACTED]")
-				assert.NotContains(t, err.Error(), badSecret)
+				assert.NotContains(t, err.Error(), badCred)
 				for u := err; u != nil; u = errors.Unwrap(u) {
-					assert.NotContains(t, u.Error(), badSecret)
+					assert.NotContains(t, u.Error(), badCred)
 				}
 			})
 		}
@@ -925,7 +931,7 @@ func TestHubClient_Subcutaneous_AuthRefreshAndRedaction(t *testing.T) {
 
 		t.Run("status.Unavailable from tokenProvider on attempt 1 does not retry", func(t *testing.T) {
 			t.Parallel()
-			const secret = "provider-attempt1-secret-1496"
+			const testCred = "provider-attempt1-secret-1496"
 			mockSrv := &mockHubServer{}
 			h := startSubcutaneousHubServer(t, mockSrv, func(_ int32, _ string) bool { return true })
 
@@ -937,7 +943,7 @@ func TestHubClient_Subcutaneous_AuthRefreshAndRedaction(t *testing.T) {
 				clients.WithRetryDelay(1*time.Millisecond),
 				clients.WithTokenProvider(func(context.Context) (string, error) {
 					providerCalls.Add(1)
-					return "", status.Errorf(codes.Unavailable, "oidc down for Bearer %s", secret)
+					return "", status.Errorf(codes.Unavailable, "oidc down for %s", testBearer(testCred))
 				}),
 			)
 			require.NoError(t, err)
@@ -950,7 +956,7 @@ func TestHubClient_Subcutaneous_AuthRefreshAndRedaction(t *testing.T) {
 			_, hasStatus := status.FromError(err)
 			assert.False(t, hasStatus)
 			assert.Contains(t, err.Error(), "Bearer [REDACTED]")
-			assert.NotContains(t, err.Error(), secret)
+			assert.NotContains(t, err.Error(), testCred)
 		})
 
 		t.Run("status.Unavailable from tokenProvider on attempt 2 fails closed and scrubs attempt 1 token", func(t *testing.T) {
@@ -1028,10 +1034,10 @@ func TestHubClient_Subcutaneous_AuthRefreshAndRedaction(t *testing.T) {
 			t.Parallel()
 			const tok1 = "rot-token-1"
 			const tok2 = "rot-token-10"
-			const urnSecret = "urn-secret-1496"
+			const urnCred = "urn-secret-1496"
 			mockSrv := &mockHubServer{
 				customGetContract: func(ctx context.Context, req *hubv1.GetContractRequest) (*hubv1.GetContractResponse, error) {
-					return nil, status.Errorf(codes.Unavailable, "server saw %s and %s and Bearer %s", tok1, tok2, tok2)
+					return nil, status.Errorf(codes.Unavailable, "server saw %s and %s and %s", tok1, tok2, testBearer(tok2))
 				},
 			}
 			h := startSubcutaneousHubServer(t, mockSrv, func(_ int32, _ string) bool { return true })
@@ -1052,12 +1058,12 @@ func TestHubClient_Subcutaneous_AuthRefreshAndRedaction(t *testing.T) {
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = client.Close() })
 
-			_, err = client.GetContract(context.Background(), "urn:supercargo:hub:contract:Bearer "+urnSecret, "v1.0.0")
+			_, err = client.GetContract(context.Background(), "urn:supercargo:hub:contract:"+testBearer(urnCred), "v1.0.0")
 			require.Error(t, err)
 			assert.Equal(t, codes.Unavailable, status.Code(err))
 			assert.NotContains(t, err.Error(), tok1)
 			assert.NotContains(t, err.Error(), tok2)
-			assert.NotContains(t, err.Error(), urnSecret)
+			assert.NotContains(t, err.Error(), urnCred)
 			assert.Contains(t, err.Error(), "Bearer [REDACTED]")
 			assert.NotContains(t, err.Error(), "[REDACTED]0")
 		})

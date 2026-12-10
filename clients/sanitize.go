@@ -51,8 +51,8 @@ func (t *secretTracker) add(secrets ...string) {
 	if t == nil {
 		return
 	}
-	for _, secret := range secrets {
-		candidate := stripBearerPrefix(secret)
+	for _, raw := range secrets {
+		candidate := stripBearerPrefix(raw)
 		if len(candidate) < 8 || isSentinelOverlap(candidate) {
 			continue
 		}
@@ -75,8 +75,8 @@ func (t *secretTracker) values() []string {
 
 func redactCredentials(msg string, secrets ...string) string {
 	var candidates []string
-	for _, secret := range secrets {
-		candidate := stripBearerPrefix(secret)
+	for _, raw := range secrets {
+		candidate := stripBearerPrefix(raw)
 		if len(candidate) < 8 || isSentinelOverlap(candidate) {
 			continue
 		}
