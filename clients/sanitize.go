@@ -1,9 +1,11 @@
 package clients
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 
 	"google.golang.org/grpc/codes"
@@ -18,23 +20,78 @@ func redactBearer(msg string) string {
 
 func stripBearerPrefix(token string) string {
 	cleaned := strings.TrimSpace(token)
-	for len(cleaned) >= 7 && strings.EqualFold(cleaned[:7], "Bearer ") {
-		cleaned = strings.TrimSpace(cleaned[7:])
+	for {
+		if strings.EqualFold(cleaned, "Bearer") {
+			return ""
+		}
+		if len(cleaned) >= 7 && strings.EqualFold(cleaned[:7], "Bearer ") {
+			cleaned = strings.TrimSpace(cleaned[7:])
+			continue
+		}
+		return cleaned
 	}
-	return cleaned
 }
 
 func isSentinelOverlap(candidate string) bool {
 	return strings.Contains("bearer [redacted]", strings.ToLower(candidate))
 }
 
-func redactCredentials(msg string, secrets ...string) string {
-	redacted := msg
+type secretTracker struct {
+	seen   map[string]struct{}
+	tokens []string
+}
+
+func newSecretTracker(initial ...string) *secretTracker {
+	t := &secretTracker{}
+	t.add(initial...)
+	return t
+}
+
+func (t *secretTracker) add(secrets ...string) {
+	if t == nil {
+		return
+	}
 	for _, secret := range secrets {
 		candidate := stripBearerPrefix(secret)
 		if len(candidate) < 8 || isSentinelOverlap(candidate) {
 			continue
 		}
+		if t.seen == nil {
+			t.seen = make(map[string]struct{})
+		}
+		if _, exists := t.seen[candidate]; !exists {
+			t.seen[candidate] = struct{}{}
+			t.tokens = append(t.tokens, candidate)
+		}
+	}
+}
+
+func (t *secretTracker) values() []string {
+	if t == nil {
+		return nil
+	}
+	return t.tokens
+}
+
+func redactCredentials(msg string, secrets ...string) string {
+	var candidates []string
+	for _, secret := range secrets {
+		candidate := stripBearerPrefix(secret)
+		if len(candidate) < 8 || isSentinelOverlap(candidate) {
+			continue
+		}
+		candidates = append(candidates, candidate)
+	}
+	if len(candidates) > 1 {
+		slices.SortFunc(candidates, func(a, b string) int {
+			if len(a) != len(b) {
+				return cmp.Compare(len(b), len(a))
+			}
+			return cmp.Compare(a, b)
+		})
+	}
+	redacted := msg
+	for _, candidate := range candidates {
 		parts := strings.Split(redacted, "[REDACTED]")
 		for i, part := range parts {
 			parts[i] = strings.ReplaceAll(part, candidate, "[REDACTED]")

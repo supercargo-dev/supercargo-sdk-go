@@ -2,6 +2,7 @@ package clients
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -111,9 +112,15 @@ func WithGRPCDialOptions(opts ...grpc.DialOption) Option {
 	}
 }
 
-func attachAuthMetadata(ctx context.Context, opts *clientOptions) (context.Context, error) {
-	authCtx, _, err := attachAuthMetadataWithToken(ctx, opts)
-	return authCtx, err
+func withBearerAuthMetadata(ctx context.Context, token string) context.Context {
+	md, ok := metadata.FromOutgoingContext(ctx)
+	if !ok || md == nil {
+		md = metadata.MD{}
+	} else {
+		md = md.Copy()
+	}
+	md.Set("authorization", fmt.Sprintf("Bearer %s", token))
+	return metadata.NewOutgoingContext(ctx, md)
 }
 
 func attachAuthMetadataWithToken(ctx context.Context, opts *clientOptions) (context.Context, string, error) {
@@ -123,20 +130,25 @@ func attachAuthMetadataWithToken(ctx context.Context, opts *clientOptions) (cont
 	if opts.token != "" {
 		token := stripBearerPrefix(opts.token)
 		if token == "" {
-			return nil, "", fmt.Errorf("configured bearer token cannot be empty")
+			return nil, "", errors.New("configured bearer token cannot be empty")
 		}
-		return metadata.AppendToOutgoingContext(ctx, "authorization", fmt.Sprintf("Bearer %s", token)), token, nil
+		return withBearerAuthMetadata(ctx, token), token, nil
 	}
 	if opts.tokenProvider != nil {
 		rawToken, err := opts.tokenProvider(ctx)
 		if err != nil {
-			return nil, "", fmt.Errorf("failed to acquire token from token provider: %w", err)
+			scrubbed := redactCredentials(err.Error(), opts.token, rawToken)
+			msg := fmt.Sprintf("failed to acquire token from token provider: %s", scrubbed)
+			if sentinel := sanitizedContextSentinel(err); sentinel != nil {
+				return nil, "", &sanitizedContextError{msg: msg, cause: sentinel}
+			}
+			return nil, "", errors.New(msg)
 		}
 		token := stripBearerPrefix(rawToken)
 		if token == "" {
-			return nil, "", fmt.Errorf("token provider returned empty token")
+			return nil, "", errors.New("token provider returned empty token")
 		}
-		return metadata.AppendToOutgoingContext(ctx, "authorization", fmt.Sprintf("Bearer %s", token)), token, nil
+		return withBearerAuthMetadata(ctx, token), token, nil
 	}
 	return ctx, "", nil
 }
