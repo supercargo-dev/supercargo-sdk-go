@@ -110,7 +110,8 @@ func NewGatewayClient(target string, opts ...Option) (*GatewayClient, error) {
 
 	conn, err := grpc.NewClient(target, dialOpts...)
 	if err != nil {
-		return nil, fmt.Errorf("failed to dial gateway service at %s: %w", target, sanitizeError(err, options.token))
+		safeTarget := redactCredentials(target, options.token)
+		return nil, fmt.Errorf("failed to dial gateway service at %s: %w", safeTarget, sanitizeError(err, options.token))
 	}
 
 	return &GatewayClient{
@@ -132,7 +133,7 @@ func (c *GatewayClient) Close() error {
 // Ingest dispatches a single data record to GatewayService/Ingest with preflight validation,
 // fail-closed auth injection, credential/payload scrubbing, and bounded transient retries.
 func (c *GatewayClient) Ingest(ctx context.Context, req *gatewayv1.IngestRequest) (*gatewayv1.IngestResponse, error) {
-	if c == nil || c.stub == nil {
+	if c == nil || c.opts == nil || c.stub == nil {
 		return nil, errors.New("gateway Ingest failed: client is not initialized (remediation: construct client with NewGatewayClient)")
 	}
 	if req == nil {
@@ -152,13 +153,17 @@ func (c *GatewayClient) Ingest(ctx context.Context, req *gatewayv1.IngestRequest
 		)
 	}
 
-	authCtx, resolvedToken, err := attachAuthMetadataWithToken(ctx, c.opts)
-	if err != nil {
-		return nil, fmt.Errorf("gateway Ingest auth failed: %w", sanitizeError(err, c.opts.token, resolvedToken))
-	}
-
-	safeURN := redactCredentials(req.Urn, c.opts.token, resolvedToken)
+	secrets := newSecretTracker(c.opts.token)
 	resp, err := retryGatewayRPC(ctx, c.opts, func() (*gatewayv1.IngestResponse, error) {
+		authCtx, resolvedToken, authErr := attachAuthMetadataWithToken(ctx, c.opts)
+		secrets.add(resolvedToken)
+		if authErr != nil {
+			return nil, &authFailureError{
+				prefix: "gateway Ingest auth failed",
+				err:    sanitizeError(authErr, secrets.values()...),
+			}
+		}
+
 		callCtx := authCtx
 		var cancel context.CancelFunc
 		if c.opts.timeout > 0 {
@@ -168,9 +173,15 @@ func (c *GatewayClient) Ingest(ctx context.Context, req *gatewayv1.IngestRequest
 		return c.stub.Ingest(callCtx, req, gatewayCallOpts...)
 	})
 	if err != nil {
-		return nil, fmt.Errorf("gateway Ingest failed for URN %q with payload [REDACTED_PAYLOAD]: %w", safeURN, sanitizeError(err, c.opts.token, resolvedToken))
+		var authErr *authFailureError
+		if errors.As(err, &authErr) {
+			return nil, sanitizeError(err, secrets.values()...)
+		}
+		safeURN := redactCredentials(req.Urn, secrets.values()...)
+		return nil, fmt.Errorf("gateway Ingest failed for URN %q with payload [REDACTED_PAYLOAD]: %w", safeURN, sanitizeError(err, secrets.values()...))
 	}
 	if resp == nil {
+		safeURN := redactCredentials(req.Urn, secrets.values()...)
 		return nil, fmt.Errorf("gateway Ingest failed for URN %q with payload [REDACTED_PAYLOAD]: received nil response (remediation: verify Gateway service health and response integrity)", safeURN)
 	}
 	return resp, nil
@@ -249,7 +260,7 @@ type BatchIngestResult struct {
 // into sub-batches <= chunkSize, dispatches them sequentially with retries, and aggregates
 // counts and 0-based rebased BatchRecordResult entries.
 func (c *GatewayClient) BatchIngest(ctx context.Context, urn string, records []*BatchRecord, opts ...BatchOption) (*BatchIngestResult, error) {
-	if c == nil || c.stub == nil {
+	if c == nil || c.opts == nil || c.stub == nil {
 		return nil, errors.New("gateway BatchIngest failed: client is not initialized (remediation: construct client with NewGatewayClient)")
 	}
 	if err := validateGatewayURN(urn, c.opts.token); err != nil {
@@ -308,12 +319,7 @@ func (c *GatewayClient) BatchIngest(ctx context.Context, urn string, records []*
 		chunks = append(chunks, batchChunk{offset: offset, req: chunkReq})
 	}
 
-	authCtx, resolvedToken, err := attachAuthMetadataWithToken(ctx, c.opts)
-	if err != nil {
-		return nil, fmt.Errorf("gateway BatchIngest auth failed: %w", sanitizeError(err, c.opts.token, resolvedToken))
-	}
-
-	safeURN := redactCredentials(urn, c.opts.token, resolvedToken)
+	secrets := newSecretTracker(c.opts.token)
 	agg := &BatchIngestResult{
 		Results:  make([]*gatewayv1.BatchRecordResult, 0, len(records)),
 		TraceIDs: make([]string, 0, len(chunks)),
@@ -321,6 +327,15 @@ func (c *GatewayClient) BatchIngest(ctx context.Context, urn string, records []*
 
 	for _, chunk := range chunks {
 		resp, err := retryGatewayRPC(ctx, c.opts, func() (*gatewayv1.BatchIngestResponse, error) {
+			authCtx, resolvedToken, authErr := attachAuthMetadataWithToken(ctx, c.opts)
+			secrets.add(resolvedToken)
+			if authErr != nil {
+				return nil, &authFailureError{
+					prefix: "gateway BatchIngest auth failed",
+					err:    sanitizeError(authErr, secrets.values()...),
+				}
+			}
+
 			callCtx := authCtx
 			var cancel context.CancelFunc
 			if c.opts.timeout > 0 {
@@ -330,9 +345,15 @@ func (c *GatewayClient) BatchIngest(ctx context.Context, urn string, records []*
 			return c.stub.BatchIngest(callCtx, chunk.req, gatewayCallOpts...)
 		})
 		if err != nil {
-			return nil, fmt.Errorf("gateway BatchIngest failed for URN %q with payload [REDACTED_PAYLOAD]: %w", safeURN, sanitizeError(err, c.opts.token, resolvedToken))
+			var authErr *authFailureError
+			if errors.As(err, &authErr) {
+				return nil, sanitizeError(err, secrets.values()...)
+			}
+			safeURN := redactCredentials(urn, secrets.values()...)
+			return nil, fmt.Errorf("gateway BatchIngest failed for URN %q with payload [REDACTED_PAYLOAD]: %w", safeURN, sanitizeError(err, secrets.values()...))
 		}
 
+		safeURN := redactCredentials(urn, secrets.values()...)
 		if err := appendValidatedChunkResult(agg, resp, chunk.offset, len(chunk.req.Records), safeURN); err != nil {
 			return nil, err
 		}
@@ -429,6 +450,19 @@ func appendValidatedChunkResult(agg *BatchIngestResult, resp *gatewayv1.BatchIng
 	return nil
 }
 
+type authFailureError struct {
+	prefix string
+	err    error
+}
+
+func (e *authFailureError) Error() string {
+	return fmt.Sprintf("%s: %s", e.prefix, e.err.Error())
+}
+
+func (e *authFailureError) Unwrap() error {
+	return e.err
+}
+
 func retryGatewayRPC[T any](ctx context.Context, opts *clientOptions, fn func() (T, error)) (T, error) {
 	var zero T
 	var lastErr error
@@ -441,6 +475,11 @@ func retryGatewayRPC[T any](ctx context.Context, opts *clientOptions, fn func() 
 		resp, err := fn()
 		if err == nil {
 			return resp, nil
+		}
+
+		var authErr *authFailureError
+		if errors.As(err, &authErr) {
+			return zero, err
 		}
 
 		st, ok := status.FromError(err)

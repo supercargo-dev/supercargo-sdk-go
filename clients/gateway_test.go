@@ -1353,3 +1353,536 @@ func TestGatewayClient_CanonicalTypeAndZeroValueMatrix(t *testing.T) {
 		tc.assertFunc(t, fieldVal)
 	}
 }
+
+type subcutaneousGatewayHarness struct {
+	conn             *grpc.ClientConn
+	interceptorCalls *atomic.Int32
+	mu               sync.Mutex
+	authHeaders      [][]string
+	traceHeaders     [][]string
+}
+
+func (h *subcutaneousGatewayHarness) recordedAuthHeaders() [][]string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	out := make([][]string, len(h.authHeaders))
+	for i, vals := range h.authHeaders {
+		out[i] = append([]string(nil), vals...)
+	}
+	return out
+}
+
+func (h *subcutaneousGatewayHarness) recordedTraceHeaders() [][]string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	out := make([][]string, len(h.traceHeaders))
+	for i, vals := range h.traceHeaders {
+		out[i] = append([]string(nil), vals...)
+	}
+	return out
+}
+
+func startSubcutaneousGatewayHarness(t *testing.T, srv *mockGatewayServer, validateAuth func(attempt int32, authHeader string) bool) *subcutaneousGatewayHarness {
+	t.Helper()
+	lis := bufconn.Listen(1024 * 1024)
+	h := &subcutaneousGatewayHarness{
+		interceptorCalls: &atomic.Int32{},
+	}
+
+	authInterceptor := func(
+		ctx context.Context,
+		req any,
+		info *grpc.UnaryServerInfo,
+		handler grpc.UnaryHandler,
+	) (any, error) {
+		attempt := h.interceptorCalls.Add(1)
+		md, ok := metadata.FromIncomingContext(ctx)
+		if !ok {
+			return nil, status.Error(codes.Unauthenticated, "missing authorization metadata")
+		}
+		vals := md.Get("authorization")
+		h.mu.Lock()
+		h.authHeaders = append(h.authHeaders, append([]string(nil), vals...))
+		h.traceHeaders = append(h.traceHeaders, append([]string(nil), md.Get("x-trace-id")...))
+		h.mu.Unlock()
+		if len(vals) == 0 {
+			return nil, status.Error(codes.Unauthenticated, "missing authorization header")
+		}
+		if len(vals) != 1 {
+			return nil, status.Errorf(codes.Unauthenticated, "duplicate authorization headers: %v", vals)
+		}
+		if !validateAuth(attempt, vals[0]) {
+			return nil, status.Errorf(codes.Unauthenticated, "invalid authorization header: %s", vals[0])
+		}
+		return handler(ctx, req)
+	}
+
+	s := grpc.NewServer(
+		grpc.UnaryInterceptor(authInterceptor),
+		grpc.MaxRecvMsgSize(clients.MaxGRPCMessageSizeBytes),
+		grpc.MaxSendMsgSize(clients.MaxGRPCMessageSizeBytes),
+	)
+	gatewayv1.RegisterGatewayServiceServer(s, srv)
+
+	go func() {
+		_ = s.Serve(lis)
+	}()
+
+	dialer := func(ctx context.Context, _ string) (net.Conn, error) {
+		return lis.DialContext(ctx)
+	}
+
+	conn, err := grpc.NewClient(
+		"passthrough://bufnet",
+		grpc.WithContextDialer(dialer),
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	require.NoError(t, err)
+	h.conn = conn
+
+	t.Cleanup(func() {
+		_ = conn.Close()
+		s.Stop()
+		_ = lis.Close()
+	})
+
+	return h
+}
+
+const acceptedStatus = gatewayv1.BatchRecordStatus(1)
+
+func TestGatewayClient_NewDialErrorRedaction(t *testing.T) {
+	t.Parallel()
+	const dialCred = "gateway-dial-secret-token-1496"
+
+	client, err := clients.NewGatewayClient(
+		"localhost:9090/"+testBearer(dialCred),
+		clients.WithInsecure(),
+		clients.WithToken(dialCred),
+		clients.WithGRPCDialOptions(grpc.WithDefaultServiceConfig(`{"bad": "`+testBearer(dialCred)+`"`)),
+	)
+	require.Error(t, err)
+	assert.Nil(t, client)
+	assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+	assert.NotContains(t, err.Error(), dialCred)
+	for u := err; u != nil; u = errors.Unwrap(u) {
+		assert.NotContains(t, u.Error(), dialCred)
+	}
+}
+
+func TestGatewayClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing.T) {
+	t.Parallel()
+
+	makeRecords := func(n int) []*clients.BatchRecord {
+		recs := make([]*clients.BatchRecord, n)
+		for i := range recs {
+			rec, err := clients.NewBatchRecord(map[string]any{"idx": i, "pii": "sensitive-ssn-123-45-6789"})
+			require.NoError(t, err)
+			recs[i] = rec
+		}
+		return recs
+	}
+
+	t.Run("rotating tokenProvider refreshes per attempt across UNAVAILABLE retries on Ingest", func(t *testing.T) {
+		t.Parallel()
+		var rpcCalls atomic.Int32
+		mockSrv := &mockGatewayServer{
+			customIngest: func(ctx context.Context, req *gatewayv1.IngestRequest) (*gatewayv1.IngestResponse, error) {
+				if rpcCalls.Add(1) < 3 {
+					return nil, status.Error(codes.Unavailable, "transient gateway error")
+				}
+				return &gatewayv1.IngestResponse{Success: true, MessageId: "msg-ok"}, nil
+			},
+		}
+		h := startSubcutaneousGatewayHarness(t, mockSrv, func(attempt int32, authHeader string) bool {
+			return authHeader == testBearer(fmt.Sprintf("rot-gw-tok-%d", attempt))
+		})
+
+		var providerCalls atomic.Int32
+		client, err := clients.NewGatewayClient(
+			"bufnet",
+			clients.WithGRPCConn(h.conn),
+			clients.WithMaxRetries(3),
+			clients.WithRetryDelay(1*time.Millisecond),
+			clients.WithTokenProvider(func(context.Context) (string, error) {
+				n := providerCalls.Add(1)
+				return fmt.Sprintf("rot-gw-tok-%d", n), nil
+			}),
+		)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = client.Close() })
+
+		payload, err := structpb.NewStruct(map[string]any{"k": "v"})
+		require.NoError(t, err)
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		resp, err := client.Ingest(ctx, &gatewayv1.IngestRequest{
+			Urn:  "urn:supercargo:hub:contract:orders",
+			Data: payload,
+		})
+		require.NoError(t, err)
+		assert.True(t, resp.Success)
+		assert.Equal(t, int32(3), providerCalls.Load())
+		assert.Equal(t, int32(3), h.interceptorCalls.Load())
+		assert.Equal(t, [][]string{
+			{testBearer("rot-gw-tok-1")},
+			{testBearer("rot-gw-tok-2")},
+			{testBearer("rot-gw-tok-3")},
+		}, h.recordedAuthHeaders())
+	})
+
+	t.Run("rotating tokenProvider refreshes across UNAVAILABLE retries and multi-chunk BatchIngest", func(t *testing.T) {
+		t.Parallel()
+		var rpcCalls atomic.Int32
+		mockSrv := &mockGatewayServer{
+			customBatch: func(ctx context.Context, req *gatewayv1.BatchIngestRequest) (*gatewayv1.BatchIngestResponse, error) {
+				if rpcCalls.Add(1) == 1 {
+					return nil, status.Error(codes.Unavailable, "transient batch error")
+				}
+				results := make([]*gatewayv1.BatchRecordResult, len(req.Records))
+				for i := range req.Records {
+					results[i] = &gatewayv1.BatchRecordResult{
+						Index:  int32(i),
+						Status: acceptedStatus,
+					}
+				}
+				return &gatewayv1.BatchIngestResponse{
+					Success:       true,
+					AcceptedCount: int32(len(req.Records)),
+					Results:       results,
+					TraceId:       "trace-batch-rot",
+				}, nil
+			},
+		}
+		h := startSubcutaneousGatewayHarness(t, mockSrv, func(attempt int32, authHeader string) bool {
+			return authHeader == testBearer(fmt.Sprintf("rot-gw-batch-%d", attempt))
+		})
+
+		var providerCalls atomic.Int32
+		client, err := clients.NewGatewayClient(
+			"bufnet",
+			clients.WithGRPCConn(h.conn),
+			clients.WithChunkSize(2),
+			clients.WithMaxRetries(3),
+			clients.WithRetryDelay(1*time.Millisecond),
+			clients.WithTokenProvider(func(context.Context) (string, error) {
+				n := providerCalls.Add(1)
+				return fmt.Sprintf("rot-gw-batch-%d", n), nil
+			}),
+		)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = client.Close() })
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		res, err := client.BatchIngest(ctx, "urn:supercargo:hub:contract:orders", makeRecords(4))
+		require.NoError(t, err)
+		assert.True(t, res.Success)
+		assert.Equal(t, int32(4), res.AcceptedCount)
+		assert.Equal(t, int32(3), providerCalls.Load())
+		assert.Equal(t, int32(3), h.interceptorCalls.Load())
+		assert.Equal(t, [][]string{
+			{testBearer("rot-gw-batch-1")},
+			{testBearer("rot-gw-batch-2")},
+			{testBearer("rot-gw-batch-3")},
+		}, h.recordedAuthHeaders())
+	})
+
+	t.Run("replaces pre-populated outgoing authorization metadata while preserving unrelated headers on Ingest and BatchIngest", func(t *testing.T) {
+		t.Parallel()
+		const freshToken = "fresh-gateway-token-1496"
+		mockSrv := &mockGatewayServer{}
+		h := startSubcutaneousGatewayHarness(t, mockSrv, func(_ int32, authHeader string) bool {
+			return authHeader == testBearer(freshToken)
+		})
+
+		client, err := clients.NewGatewayClient(
+			"bufnet",
+			clients.WithGRPCConn(h.conn),
+			clients.WithTokenProvider(func(context.Context) (string, error) {
+				return freshToken, nil
+			}),
+		)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = client.Close() })
+
+		callerMD := metadata.Pairs(
+			"authorization", testBearer("stale-gw-1"),
+			"authorization", testBearer("stale-gw-2"),
+			"x-trace-id", "trace-gw-1496",
+		)
+		ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), callerMD), 5*time.Second)
+		defer cancel()
+
+		payload, err := structpb.NewStruct(map[string]any{"k": "v"})
+		require.NoError(t, err)
+		_, err = client.Ingest(ctx, &gatewayv1.IngestRequest{
+			Urn:  "urn:supercargo:hub:contract:orders",
+			Data: payload,
+		})
+		require.NoError(t, err)
+
+		_, err = client.BatchIngest(ctx, "urn:supercargo:hub:contract:orders", makeRecords(1))
+		require.NoError(t, err)
+
+		assert.Equal(t, [][]string{
+			{testBearer(freshToken)},
+			{testBearer(freshToken)},
+		}, h.recordedAuthHeaders())
+		assert.Equal(t, [][]string{
+			{"trace-gw-1496"},
+			{"trace-gw-1496"},
+		}, h.recordedTraceHeaders())
+		assert.Equal(t, []string{testBearer("stale-gw-1"), testBearer("stale-gw-2")}, callerMD.Get("authorization"))
+	})
+
+	t.Run("tokenProvider status.Unavailable or empty token on attempt 1 or retry attempt 2 fails closed without retryGatewayRPC retries", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("Ingest attempt 1 status.Unavailable fails closed in 1 call", func(t *testing.T) {
+			t.Parallel()
+			const testCred = "gw-ingest-attempt1-secret-1496"
+			mockSrv := &mockGatewayServer{}
+			h := startSubcutaneousGatewayHarness(t, mockSrv, func(_ int32, _ string) bool { return true })
+
+			var providerCalls atomic.Int32
+			client, err := clients.NewGatewayClient(
+				"bufnet",
+				clients.WithGRPCConn(h.conn),
+				clients.WithMaxRetries(3),
+				clients.WithRetryDelay(1*time.Millisecond),
+				clients.WithTokenProvider(func(context.Context) (string, error) {
+					providerCalls.Add(1)
+					return "", status.Errorf(codes.Unavailable, "oidc down for %s", testBearer(testCred))
+				}),
+			)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = client.Close() })
+
+			payload, err := structpb.NewStruct(map[string]any{"k": "v"})
+			require.NoError(t, err)
+			_, err = client.Ingest(context.Background(), &gatewayv1.IngestRequest{
+				Urn:  "urn:supercargo:hub:contract:orders",
+				Data: payload,
+			})
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "gateway Ingest auth failed:")
+			assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+			assert.NotContains(t, err.Error(), testCred)
+			_, hasStatus := status.FromError(err)
+			assert.False(t, hasStatus)
+			assert.Equal(t, int32(1), providerCalls.Load())
+			assert.Equal(t, int32(0), h.interceptorCalls.Load())
+		})
+
+		t.Run("Ingest retry attempt 2 status.Unavailable fails closed and scrubs attempt 1 token", func(t *testing.T) {
+			t.Parallel()
+			const tok1 = "rot-gw-ingest-100"
+			const tok2 = "rot-gw-ingest-10"
+			mockSrv := &mockGatewayServer{
+				customIngest: func(ctx context.Context, req *gatewayv1.IngestRequest) (*gatewayv1.IngestResponse, error) {
+					return nil, status.Error(codes.Unavailable, "transient error")
+				},
+			}
+			h := startSubcutaneousGatewayHarness(t, mockSrv, func(_ int32, authHeader string) bool {
+				return authHeader == "Bearer "+tok1
+			})
+
+			var providerCalls atomic.Int32
+			client, err := clients.NewGatewayClient(
+				"bufnet",
+				clients.WithGRPCConn(h.conn),
+				clients.WithMaxRetries(3),
+				clients.WithRetryDelay(1*time.Millisecond),
+				clients.WithTokenProvider(func(context.Context) (string, error) {
+					if providerCalls.Add(1) == 1 {
+						return tok1, nil
+					}
+					return tok2, status.Errorf(codes.Unavailable, "refresh failed citing %s and Bearer %s", tok1, tok2)
+				}),
+			)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = client.Close() })
+
+			payload, err := structpb.NewStruct(map[string]any{"k": "v"})
+			require.NoError(t, err)
+			_, err = client.Ingest(context.Background(), &gatewayv1.IngestRequest{
+				Urn:  "urn:supercargo:hub:contract:orders",
+				Data: payload,
+			})
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "gateway Ingest auth failed:")
+			assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+			assert.NotContains(t, err.Error(), tok1)
+			assert.NotContains(t, err.Error(), tok2)
+			_, hasStatus := status.FromError(err)
+			assert.False(t, hasStatus)
+			assert.Equal(t, int32(2), providerCalls.Load())
+			assert.Equal(t, int32(1), h.interceptorCalls.Load())
+		})
+
+		t.Run("BatchIngest chunk 2 empty token fails closed immediately", func(t *testing.T) {
+			t.Parallel()
+			const tok1 = "rot-gw-chunk1-tok"
+			mockSrv := &mockGatewayServer{}
+			h := startSubcutaneousGatewayHarness(t, mockSrv, func(_ int32, authHeader string) bool {
+				return authHeader == "Bearer "+tok1
+			})
+
+			var providerCalls atomic.Int32
+			client, err := clients.NewGatewayClient(
+				"bufnet",
+				clients.WithGRPCConn(h.conn),
+				clients.WithChunkSize(2),
+				clients.WithMaxRetries(3),
+				clients.WithTokenProvider(func(context.Context) (string, error) {
+					if providerCalls.Add(1) == 1 {
+						return tok1, nil
+					}
+					return "", nil
+				}),
+			)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = client.Close() })
+
+			_, err = client.BatchIngest(context.Background(), "urn:supercargo:hub:contract:orders", makeRecords(4))
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "gateway BatchIngest auth failed:")
+			assert.Contains(t, err.Error(), "token provider returned empty token")
+			assert.Equal(t, int32(2), providerCalls.Load())
+			assert.Equal(t, int32(1), h.interceptorCalls.Load())
+		})
+
+		t.Run("BatchIngest retry attempt 2 status.Unavailable fails closed and scrubs chunk 1 token", func(t *testing.T) {
+			t.Parallel()
+			const tok1 = "rot-gw-batch-100"
+			const tok2 = "rot-gw-batch-10"
+			var rpcCalls atomic.Int32
+			mockSrv := &mockGatewayServer{
+				customBatch: func(ctx context.Context, req *gatewayv1.BatchIngestRequest) (*gatewayv1.BatchIngestResponse, error) {
+					if rpcCalls.Add(1) == 1 {
+						results := make([]*gatewayv1.BatchRecordResult, len(req.Records))
+						for i := range req.Records {
+							results[i] = &gatewayv1.BatchRecordResult{
+								Index:  int32(i),
+								Status: acceptedStatus,
+							}
+						}
+						return &gatewayv1.BatchIngestResponse{
+							Success:       true,
+							AcceptedCount: int32(len(req.Records)),
+							Results:       results,
+						}, nil
+					}
+					return nil, status.Error(codes.Unavailable, "transient batch error")
+				},
+			}
+			h := startSubcutaneousGatewayHarness(t, mockSrv, func(_ int32, authHeader string) bool {
+				return authHeader == "Bearer "+tok1
+			})
+
+			var providerCalls atomic.Int32
+			client, err := clients.NewGatewayClient(
+				"bufnet",
+				clients.WithGRPCConn(h.conn),
+				clients.WithChunkSize(2),
+				clients.WithMaxRetries(3),
+				clients.WithRetryDelay(1*time.Millisecond),
+				clients.WithTokenProvider(func(context.Context) (string, error) {
+					n := providerCalls.Add(1)
+					if n <= 2 {
+						return tok1, nil
+					}
+					return tok2, status.Errorf(codes.Unavailable, "oidc down citing %s and Bearer %s", tok1, tok2)
+				}),
+			)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = client.Close() })
+
+			_, err = client.BatchIngest(context.Background(), "urn:supercargo:hub:contract:orders", makeRecords(4))
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "gateway BatchIngest auth failed:")
+			assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+			assert.NotContains(t, err.Error(), tok1)
+			assert.NotContains(t, err.Error(), tok2)
+			_, hasStatus := status.FromError(err)
+			assert.False(t, hasStatus)
+			assert.Equal(t, int32(3), providerCalls.Load())
+			assert.Equal(t, int32(2), h.interceptorCalls.Load())
+		})
+	})
+
+	t.Run("dual-assertion auth: BatchIngest with tokenProvider rejects codes.Unauthenticated in 1 call with Bearer [REDACTED] and [REDACTED_PAYLOAD]", func(t *testing.T) {
+		t.Parallel()
+		const validCred = "valid-batch-secret-1496"
+		const badCred = "bad-batch-secret-1496"
+		mockSrv := &mockGatewayServer{}
+		h := startSubcutaneousGatewayHarness(t, mockSrv, func(_ int32, authHeader string) bool {
+			return authHeader == testBearer(validCred)
+		})
+
+		client, err := clients.NewGatewayClient(
+			"bufnet",
+			clients.WithGRPCConn(h.conn),
+			clients.WithMaxRetries(3),
+			clients.WithRetryDelay(1*time.Millisecond),
+			clients.WithTokenProvider(func(context.Context) (string, error) {
+				return badCred, nil
+			}),
+		)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = client.Close() })
+
+		_, err = client.BatchIngest(context.Background(), "urn:supercargo:hub:contract:orders", makeRecords(2))
+		require.Error(t, err)
+		assert.Equal(t, codes.Unauthenticated, status.Code(err))
+		assert.Equal(t, int32(1), h.interceptorCalls.Load())
+		assert.Equal(t, int32(0), mockSrv.batchIngestCalls.Load())
+		assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+		assert.Contains(t, err.Error(), "[REDACTED_PAYLOAD]")
+		assert.NotContains(t, err.Error(), badCred)
+		assert.NotContains(t, err.Error(), "sensitive-ssn-123-45-6789")
+		for u := err; u != nil; u = errors.Unwrap(u) {
+			assert.NotContains(t, u.Error(), badCred)
+		}
+	})
+
+	t.Run("BatchIngest exhausted retries scrub overlapping rotating tokens across attempts", func(t *testing.T) {
+		t.Parallel()
+		const tok1 = "rot-gw-1"
+		const tok2 = "rot-gw-10"
+		mockSrv := &mockGatewayServer{
+			customBatch: func(ctx context.Context, req *gatewayv1.BatchIngestRequest) (*gatewayv1.BatchIngestResponse, error) {
+				return nil, status.Errorf(codes.Unavailable, "gateway saw %s and %s and Bearer %s", tok1, tok2, tok2)
+			},
+		}
+		h := startSubcutaneousGatewayHarness(t, mockSrv, func(_ int32, _ string) bool { return true })
+
+		var providerCalls atomic.Int32
+		client, err := clients.NewGatewayClient(
+			"bufnet",
+			clients.WithGRPCConn(h.conn),
+			clients.WithMaxRetries(2),
+			clients.WithRetryDelay(1*time.Millisecond),
+			clients.WithTokenProvider(func(context.Context) (string, error) {
+				if providerCalls.Add(1) == 1 {
+					return tok1, nil
+				}
+				return tok2, nil
+			}),
+		)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = client.Close() })
+
+		_, err = client.BatchIngest(context.Background(), "urn:supercargo:hub:contract:orders", makeRecords(1))
+		require.Error(t, err)
+		assert.Equal(t, codes.Unavailable, status.Code(err))
+		assert.NotContains(t, err.Error(), tok1)
+		assert.NotContains(t, err.Error(), tok2)
+		assert.NotContains(t, err.Error(), "[REDACTED]0")
+		assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+	})
+}

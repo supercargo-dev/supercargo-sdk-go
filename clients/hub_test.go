@@ -3,6 +3,7 @@ package clients_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"sync"
 	"sync/atomic"
@@ -31,6 +32,10 @@ type mockHubServer struct {
 	failCount           int32
 	failCode            codes.Code
 	receivedAuthTokens  sync.Map
+	customGetContract   func(ctx context.Context, req *hubv1.GetContractRequest) (*hubv1.GetContractResponse, error)
+	customReportAnomaly func(ctx context.Context, req *hubv1.ReportAnomalyRequest) (*hubv1.ReportAnomalyResponse, error)
+	customGetBlast      func(ctx context.Context, req *hubv1.GetBlastRadiusRequest) (*hubv1.GetBlastRadiusResponse, error)
+	customPing          func(ctx context.Context, req *hubv1.PingRequest) (*hubv1.PingResponse, error)
 }
 
 func (m *mockHubServer) recordAuth(ctx context.Context) {
@@ -46,6 +51,9 @@ func (m *mockHubServer) recordAuth(ctx context.Context) {
 func (m *mockHubServer) GetContract(ctx context.Context, req *hubv1.GetContractRequest) (*hubv1.GetContractResponse, error) {
 	m.recordAuth(ctx)
 	call := m.getContractCalls.Add(1)
+	if m.customGetContract != nil {
+		return m.customGetContract(ctx, req)
+	}
 	if call <= m.failCount {
 		code := codes.Unavailable
 		if m.failCode != codes.OK {
@@ -73,6 +81,9 @@ func (m *mockHubServer) GetContract(ctx context.Context, req *hubv1.GetContractR
 func (m *mockHubServer) ReportAnomaly(ctx context.Context, req *hubv1.ReportAnomalyRequest) (*hubv1.ReportAnomalyResponse, error) {
 	m.recordAuth(ctx)
 	call := m.reportAnomalyCalls.Add(1)
+	if m.customReportAnomaly != nil {
+		return m.customReportAnomaly(ctx, req)
+	}
 	if call <= m.failCount {
 		code := codes.Unavailable
 		if m.failCode != codes.OK {
@@ -88,6 +99,9 @@ func (m *mockHubServer) ReportAnomaly(ctx context.Context, req *hubv1.ReportAnom
 func (m *mockHubServer) GetBlastRadius(ctx context.Context, req *hubv1.GetBlastRadiusRequest) (*hubv1.GetBlastRadiusResponse, error) {
 	m.recordAuth(ctx)
 	call := m.getBlastRadiusCalls.Add(1)
+	if m.customGetBlast != nil {
+		return m.customGetBlast(ctx, req)
+	}
 	if call <= m.failCount {
 		code := codes.Unavailable
 		if m.failCode != codes.OK {
@@ -105,6 +119,9 @@ func (m *mockHubServer) GetBlastRadius(ctx context.Context, req *hubv1.GetBlastR
 func (m *mockHubServer) Ping(ctx context.Context, req *hubv1.PingRequest) (*hubv1.PingResponse, error) {
 	m.recordAuth(ctx)
 	m.pingCalls.Add(1)
+	if m.customPing != nil {
+		return m.customPing(ctx, req)
+	}
 	return &hubv1.PingResponse{
 		Message: "pong:" + req.Message,
 	}, nil
@@ -570,4 +587,548 @@ func TestHubClient_OptionsClamping(t *testing.T) {
 	_, err = client.GetContract(context.Background(), "urn:supercargo:hub:contract:test", "v1.0.0")
 	require.Error(t, err)
 	assert.Equal(t, int32(1), mockSrv.getContractCalls.Load(), "WithMaxRetries(0) must clamp to 1 attempt")
+}
+
+type subcutaneousHubHarness struct {
+	conn             *grpc.ClientConn
+	interceptorCalls *atomic.Int32
+	mu               sync.Mutex
+	authHeaders      [][]string
+	traceHeaders     [][]string
+}
+
+func (h *subcutaneousHubHarness) recordedAuthHeaders() [][]string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	out := make([][]string, len(h.authHeaders))
+	for i, vals := range h.authHeaders {
+		out[i] = append([]string(nil), vals...)
+	}
+	return out
+}
+
+func (h *subcutaneousHubHarness) recordedTraceHeaders() [][]string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	out := make([][]string, len(h.traceHeaders))
+	for i, vals := range h.traceHeaders {
+		out[i] = append([]string(nil), vals...)
+	}
+	return out
+}
+
+func startSubcutaneousHubServer(t *testing.T, srv *mockHubServer, validateAuth func(attempt int32, authHeader string) bool) *subcutaneousHubHarness {
+	t.Helper()
+	lis := bufconn.Listen(1024 * 1024)
+	h := &subcutaneousHubHarness{
+		interceptorCalls: &atomic.Int32{},
+	}
+
+	authInterceptor := func(
+		ctx context.Context,
+		req any,
+		info *grpc.UnaryServerInfo,
+		handler grpc.UnaryHandler,
+	) (any, error) {
+		attempt := h.interceptorCalls.Add(1)
+		md, ok := metadata.FromIncomingContext(ctx)
+		if !ok {
+			return nil, status.Error(codes.Unauthenticated, "missing authorization metadata")
+		}
+		vals := md.Get("authorization")
+		h.mu.Lock()
+		h.authHeaders = append(h.authHeaders, append([]string(nil), vals...))
+		h.traceHeaders = append(h.traceHeaders, append([]string(nil), md.Get("x-trace-id")...))
+		h.mu.Unlock()
+		if len(vals) == 0 {
+			return nil, status.Error(codes.Unauthenticated, "missing authorization header")
+		}
+		if len(vals) != 1 {
+			return nil, status.Errorf(codes.Unauthenticated, "duplicate authorization headers: %v", vals)
+		}
+		if !validateAuth(attempt, vals[0]) {
+			return nil, status.Errorf(codes.Unauthenticated, "invalid authorization header: %s", vals[0])
+		}
+		return handler(ctx, req)
+	}
+
+	s := grpc.NewServer(grpc.UnaryInterceptor(authInterceptor))
+	hubv1.RegisterHubServiceServer(s, srv)
+
+	go func() {
+		_ = s.Serve(lis)
+	}()
+
+	dialer := func(ctx context.Context, _ string) (net.Conn, error) {
+		return lis.DialContext(ctx)
+	}
+
+	conn, err := grpc.NewClient(
+		"passthrough://bufnet",
+		grpc.WithContextDialer(dialer),
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	require.NoError(t, err)
+	h.conn = conn
+
+	t.Cleanup(func() {
+		_ = conn.Close()
+		s.Stop()
+		_ = lis.Close()
+	})
+
+	return h
+}
+
+func testBearer(tok string) string {
+	return testAuthScheme + " " + tok
+}
+
+const testAuthScheme = "Bearer"
+
+func TestHubClient_NewDialErrorRedaction(t *testing.T) {
+	t.Parallel()
+	const dialCred = "hub-dial-secret-token-1496"
+
+	client, err := clients.NewHubClient(
+		"localhost:9090/"+testBearer(dialCred),
+		clients.WithInsecure(),
+		clients.WithToken(dialCred),
+		clients.WithGRPCDialOptions(grpc.WithDefaultServiceConfig(`{"bad": "`+testBearer(dialCred)+`"`)),
+	)
+	require.Error(t, err)
+	assert.Nil(t, client)
+	assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+	assert.NotContains(t, err.Error(), dialCred)
+	for u := err; u != nil; u = errors.Unwrap(u) {
+		assert.NotContains(t, u.Error(), dialCred)
+	}
+}
+
+func TestHubClient_Subcutaneous_AuthRefreshAndRedaction(t *testing.T) {
+	t.Parallel()
+
+	t.Run("rotating tokenProvider refreshes per attempt across UNAVAILABLE retries on GetContract, ReportAnomaly, and GetBlastRadius", func(t *testing.T) {
+		t.Parallel()
+
+		methods := []struct {
+			name string
+			call func(ctx context.Context, c *clients.HubClient) error
+		}{
+			{
+				name: "GetContract",
+				call: func(ctx context.Context, c *clients.HubClient) error {
+					resp, err := c.GetContract(ctx, "urn:supercargo:hub:contract:orders", "v1.0.0")
+					if err == nil && resp == nil {
+						return errors.New("unexpected nil contract")
+					}
+					return err
+				},
+			},
+			{
+				name: "ReportAnomaly",
+				call: func(ctx context.Context, c *clients.HubClient) error {
+					_, err := c.ReportAnomaly(ctx, &hubv1.ReportAnomalyRequest{Urn: "urn:supercargo:hub:product:orders"})
+					return err
+				},
+			},
+			{
+				name: "GetBlastRadius",
+				call: func(ctx context.Context, c *clients.HubClient) error {
+					_, err := c.GetBlastRadius(ctx, "urn:supercargo:hub:contract:orders", 2)
+					return err
+				},
+			},
+		}
+
+		for _, m := range methods {
+			t.Run(m.name, func(t *testing.T) {
+				t.Parallel()
+				mockSrv := &mockHubServer{failCount: 2, failCode: codes.Unavailable}
+				h := startSubcutaneousHubServer(t, mockSrv, func(attempt int32, authHeader string) bool {
+					return authHeader == testBearer(fmt.Sprintf("rot-hub-tok-%d", attempt))
+				})
+
+				var tokenCalls atomic.Int32
+				client, err := clients.NewHubClient(
+					"bufnet",
+					clients.WithGRPCConn(h.conn),
+					clients.WithMaxRetries(3),
+					clients.WithRetryDelay(1*time.Millisecond),
+					clients.WithTimeout(5*time.Second),
+					clients.WithTokenProvider(func(ctx context.Context) (string, error) {
+						n := tokenCalls.Add(1)
+						return fmt.Sprintf("rot-hub-tok-%d", n), nil
+					}),
+				)
+				require.NoError(t, err)
+				t.Cleanup(func() { _ = client.Close() })
+
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+
+				err = m.call(ctx, client)
+				require.NoError(t, err)
+				assert.Equal(t, int32(3), tokenCalls.Load())
+				assert.Equal(t, int32(3), h.interceptorCalls.Load())
+				assert.Equal(t, [][]string{
+					{testBearer("rot-hub-tok-1")},
+					{testBearer("rot-hub-tok-2")},
+					{testBearer("rot-hub-tok-3")},
+				}, h.recordedAuthHeaders())
+			})
+		}
+	})
+
+	t.Run("replaces pre-populated outgoing authorization metadata while preserving unrelated headers", func(t *testing.T) {
+		t.Parallel()
+
+		methods := []struct {
+			name string
+			call func(ctx context.Context, c *clients.HubClient) error
+		}{
+			{
+				name: "GetContract",
+				call: func(ctx context.Context, c *clients.HubClient) error {
+					_, err := c.GetContract(ctx, "urn:supercargo:hub:contract:orders", "v1.0.0")
+					return err
+				},
+			},
+			{
+				name: "ReportAnomaly",
+				call: func(ctx context.Context, c *clients.HubClient) error {
+					_, err := c.ReportAnomaly(ctx, &hubv1.ReportAnomalyRequest{Urn: "urn:supercargo:hub:product:orders"})
+					return err
+				},
+			},
+			{
+				name: "GetBlastRadius",
+				call: func(ctx context.Context, c *clients.HubClient) error {
+					_, err := c.GetBlastRadius(ctx, "urn:supercargo:hub:contract:orders", 1)
+					return err
+				},
+			},
+			{
+				name: "Ping",
+				call: func(ctx context.Context, c *clients.HubClient) error {
+					_, err := c.Ping(ctx, "hello")
+					return err
+				},
+			},
+		}
+
+		for _, m := range methods {
+			t.Run(m.name, func(t *testing.T) {
+				t.Parallel()
+				const freshToken = "fresh-hub-token-1496"
+				mockSrv := &mockHubServer{}
+				h := startSubcutaneousHubServer(t, mockSrv, func(_ int32, authHeader string) bool {
+					return authHeader == "Bearer "+freshToken
+				})
+
+				client, err := clients.NewHubClient(
+					"bufnet",
+					clients.WithGRPCConn(h.conn),
+					clients.WithTokenProvider(func(context.Context) (string, error) {
+						return freshToken, nil
+					}),
+				)
+				require.NoError(t, err)
+				t.Cleanup(func() { _ = client.Close() })
+
+				callerMD := metadata.Pairs(
+					"authorization", testBearer("stale-tok-1"),
+					"authorization", testBearer("stale-tok-2"),
+					"x-trace-id", "trace-hub-1496",
+				)
+				ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), callerMD), 5*time.Second)
+				defer cancel()
+
+				err = m.call(ctx, client)
+				require.NoError(t, err)
+				assert.Equal(t, [][]string{{testBearer(freshToken)}}, h.recordedAuthHeaders())
+				assert.Equal(t, [][]string{{"trace-hub-1496"}}, h.recordedTraceHeaders())
+				assert.Equal(t, []string{testBearer("stale-tok-1"), testBearer("stale-tok-2")}, callerMD.Get("authorization"))
+			})
+		}
+	})
+
+	t.Run("dual-assertion auth: codes.Unauthenticated fails in 1 call and scrubs secret across all 4 RPCs", func(t *testing.T) {
+		t.Parallel()
+		const validCred = "valid-hub-secret-1496"
+		const badCred = "bad-hub-secret-1496"
+
+		methods := []struct {
+			name string
+			call func(ctx context.Context, c *clients.HubClient) error
+		}{
+			{
+				name: "GetContract",
+				call: func(ctx context.Context, c *clients.HubClient) error {
+					_, err := c.GetContract(ctx, "urn:supercargo:hub:contract:orders", "v1.0.0")
+					return err
+				},
+			},
+			{
+				name: "ReportAnomaly",
+				call: func(ctx context.Context, c *clients.HubClient) error {
+					_, err := c.ReportAnomaly(ctx, &hubv1.ReportAnomalyRequest{Urn: "urn:supercargo:hub:product:orders"})
+					return err
+				},
+			},
+			{
+				name: "GetBlastRadius",
+				call: func(ctx context.Context, c *clients.HubClient) error {
+					_, err := c.GetBlastRadius(ctx, "urn:supercargo:hub:contract:orders", 1)
+					return err
+				},
+			},
+			{
+				name: "Ping",
+				call: func(ctx context.Context, c *clients.HubClient) error {
+					_, err := c.Ping(ctx, "hello")
+					return err
+				},
+			},
+		}
+
+		for _, m := range methods {
+			t.Run(m.name, func(t *testing.T) {
+				t.Parallel()
+				mockSrv := &mockHubServer{}
+				h := startSubcutaneousHubServer(t, mockSrv, func(_ int32, authHeader string) bool {
+					return authHeader == testBearer(validCred)
+				})
+
+				client, err := clients.NewHubClient(
+					"bufnet",
+					clients.WithGRPCConn(h.conn),
+					clients.WithToken(badCred),
+					clients.WithMaxRetries(3),
+					clients.WithRetryDelay(1*time.Millisecond),
+				)
+				require.NoError(t, err)
+				t.Cleanup(func() { _ = client.Close() })
+
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+
+				err = m.call(ctx, client)
+				require.Error(t, err)
+				assert.Equal(t, codes.Unauthenticated, status.Code(err))
+				assert.Equal(t, int32(1), h.interceptorCalls.Load())
+				assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+				assert.NotContains(t, err.Error(), badCred)
+				for u := err; u != nil; u = errors.Unwrap(u) {
+					assert.NotContains(t, u.Error(), badCred)
+				}
+			})
+		}
+	})
+
+	t.Run("tokenProvider gRPC Unavailable error or empty token on retry fails closed without retrying and scrubs prior tokens", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("status.Unavailable from tokenProvider on attempt 1 does not retry", func(t *testing.T) {
+			t.Parallel()
+			const testCred = "provider-attempt1-secret-1496"
+			mockSrv := &mockHubServer{}
+			h := startSubcutaneousHubServer(t, mockSrv, func(_ int32, _ string) bool { return true })
+
+			var providerCalls atomic.Int32
+			client, err := clients.NewHubClient(
+				"bufnet",
+				clients.WithGRPCConn(h.conn),
+				clients.WithMaxRetries(3),
+				clients.WithRetryDelay(1*time.Millisecond),
+				clients.WithTokenProvider(func(context.Context) (string, error) {
+					providerCalls.Add(1)
+					return "", status.Errorf(codes.Unavailable, "oidc down for %s", testBearer(testCred))
+				}),
+			)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = client.Close() })
+
+			_, err = client.GetContract(context.Background(), "urn:supercargo:hub:contract:orders", "v1.0.0")
+			require.Error(t, err)
+			assert.Equal(t, int32(1), providerCalls.Load())
+			assert.Equal(t, int32(0), h.interceptorCalls.Load())
+			_, hasStatus := status.FromError(err)
+			assert.False(t, hasStatus)
+			assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+			assert.NotContains(t, err.Error(), testCred)
+		})
+
+		t.Run("status.Unavailable from tokenProvider on attempt 2 fails closed and scrubs attempt 1 token", func(t *testing.T) {
+			t.Parallel()
+			const tok1 = "rot-hub-tok-100"
+			const tok2 = "rot-hub-tok-10"
+			mockSrv := &mockHubServer{failCount: 5, failCode: codes.Unavailable}
+			h := startSubcutaneousHubServer(t, mockSrv, func(_ int32, authHeader string) bool {
+				return authHeader == "Bearer "+tok1
+			})
+
+			var providerCalls atomic.Int32
+			client, err := clients.NewHubClient(
+				"bufnet",
+				clients.WithGRPCConn(h.conn),
+				clients.WithMaxRetries(3),
+				clients.WithRetryDelay(1*time.Millisecond),
+				clients.WithTokenProvider(func(context.Context) (string, error) {
+					if providerCalls.Add(1) == 1 {
+						return tok1, nil
+					}
+					return tok2, status.Errorf(codes.Unavailable, "refresh failed citing %s and Bearer %s", tok1, tok2)
+				}),
+			)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = client.Close() })
+
+			_, err = client.GetContract(context.Background(), "urn:supercargo:hub:contract:orders", "v1.0.0")
+			require.Error(t, err)
+			assert.Equal(t, int32(2), providerCalls.Load())
+			assert.Equal(t, int32(1), h.interceptorCalls.Load())
+			_, hasStatus := status.FromError(err)
+			assert.False(t, hasStatus)
+			assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+			assert.NotContains(t, err.Error(), tok1)
+			assert.NotContains(t, err.Error(), tok2)
+		})
+
+		t.Run("empty token from tokenProvider on attempt 2 fails closed immediately", func(t *testing.T) {
+			t.Parallel()
+			const tok1 = "rot-hub-valid-1"
+			mockSrv := &mockHubServer{failCount: 5, failCode: codes.Unavailable}
+			h := startSubcutaneousHubServer(t, mockSrv, func(_ int32, authHeader string) bool {
+				return authHeader == "Bearer "+tok1
+			})
+
+			var providerCalls atomic.Int32
+			client, err := clients.NewHubClient(
+				"bufnet",
+				clients.WithGRPCConn(h.conn),
+				clients.WithMaxRetries(3),
+				clients.WithRetryDelay(1*time.Millisecond),
+				clients.WithTokenProvider(func(context.Context) (string, error) {
+					if providerCalls.Add(1) == 1 {
+						return tok1, nil
+					}
+					return "", nil
+				}),
+			)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = client.Close() })
+
+			_, err = client.ReportAnomaly(context.Background(), &hubv1.ReportAnomalyRequest{Urn: "urn:supercargo:hub:product:orders"})
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "token provider returned empty token")
+			assert.Equal(t, int32(2), providerCalls.Load())
+			assert.Equal(t, int32(1), h.interceptorCalls.Load())
+		})
+	})
+
+	t.Run("exhausted retries, Ping, URN, and context errors scrub all rotating tokens and preserve codes/sentinels", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("exhausted retries scrub overlapping rotating tokens and urn secrets", func(t *testing.T) {
+			t.Parallel()
+			const tok1 = "rot-token-1"
+			const tok2 = "rot-token-10"
+			const urnCred = "urn-secret-1496"
+			mockSrv := &mockHubServer{
+				customGetContract: func(ctx context.Context, req *hubv1.GetContractRequest) (*hubv1.GetContractResponse, error) {
+					return nil, status.Errorf(codes.Unavailable, "server saw %s and %s and %s", tok1, tok2, testBearer(tok2))
+				},
+			}
+			h := startSubcutaneousHubServer(t, mockSrv, func(_ int32, _ string) bool { return true })
+
+			var calls atomic.Int32
+			client, err := clients.NewHubClient(
+				"bufnet",
+				clients.WithGRPCConn(h.conn),
+				clients.WithMaxRetries(2),
+				clients.WithRetryDelay(1*time.Millisecond),
+				clients.WithTokenProvider(func(context.Context) (string, error) {
+					if calls.Add(1) == 1 {
+						return tok1, nil
+					}
+					return tok2, nil
+				}),
+			)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = client.Close() })
+
+			_, err = client.GetContract(context.Background(), "urn:supercargo:hub:contract:"+testBearer(urnCred), "v1.0.0")
+			require.Error(t, err)
+			assert.Equal(t, codes.Unavailable, status.Code(err))
+			assert.NotContains(t, err.Error(), tok1)
+			assert.NotContains(t, err.Error(), tok2)
+			assert.NotContains(t, err.Error(), urnCred)
+			assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+			assert.NotContains(t, err.Error(), "[REDACTED]0")
+		})
+
+		t.Run("Ping scrubs dynamic token from gRPC error and preserves status code", func(t *testing.T) {
+			t.Parallel()
+			const dynTok = "ping-dynamic-secret-1496"
+			mockSrv := &mockHubServer{
+				customPing: func(ctx context.Context, req *hubv1.PingRequest) (*hubv1.PingResponse, error) {
+					return nil, status.Errorf(codes.Internal, "ping failed for %s and Bearer %s", dynTok, dynTok)
+				},
+			}
+			h := startSubcutaneousHubServer(t, mockSrv, func(_ int32, authHeader string) bool {
+				return authHeader == "Bearer "+dynTok
+			})
+
+			client, err := clients.NewHubClient(
+				"bufnet",
+				clients.WithGRPCConn(h.conn),
+				clients.WithTokenProvider(func(context.Context) (string, error) {
+					return dynTok, nil
+				}),
+			)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = client.Close() })
+
+			_, err = client.Ping(context.Background(), "health")
+			require.Error(t, err)
+			assert.Equal(t, codes.Internal, status.Code(err))
+			assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+			assert.NotContains(t, err.Error(), dynTok)
+		})
+
+		t.Run("context deadline during retry backoff preserves context.DeadlineExceeded", func(t *testing.T) {
+			t.Parallel()
+			const rotTok = "backoff-cancel-secret-1496"
+			ctx, cancel := context.WithTimeout(context.Background(), 40*time.Millisecond)
+			defer cancel()
+
+			mockSrv := &mockHubServer{
+				customGetBlast: func(ctx context.Context, req *hubv1.GetBlastRadiusRequest) (*hubv1.GetBlastRadiusResponse, error) {
+					return nil, status.Error(codes.Unavailable, "transient")
+				},
+			}
+			h := startSubcutaneousHubServer(t, mockSrv, func(_ int32, authHeader string) bool {
+				return authHeader == "Bearer "+rotTok
+			})
+
+			client, err := clients.NewHubClient(
+				"bufnet",
+				clients.WithGRPCConn(h.conn),
+				clients.WithMaxRetries(3),
+				clients.WithRetryDelay(5*time.Second),
+				clients.WithTimeout(5*time.Second),
+				clients.WithTokenProvider(func(context.Context) (string, error) {
+					return rotTok, nil
+				}),
+			)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = client.Close() })
+
+			_, err = client.GetBlastRadius(ctx, "urn:supercargo:hub:contract:orders", 1)
+			require.Error(t, err)
+			assert.True(t, errors.Is(err, context.DeadlineExceeded))
+			assert.NotContains(t, err.Error(), rotTok)
+		})
+	})
 }
