@@ -381,6 +381,59 @@ func (SensitivityLevel) EnumDescriptor() ([]byte, []int) {
 	return file_hub_v1_contract_proto_rawDescGZIP(), []int{5}
 }
 
+// PiiStrategy defines the protection strategy applied to a PII field.
+type PiiStrategy int32
+
+const (
+	// Unspecified protection strategy; defaults to legacy deterministic tokenization when pii is true.
+	PiiStrategy_PII_STRATEGY_UNSPECIFIED PiiStrategy = 0
+	// Deterministic tokenization preserving joinability across tables and contracts.
+	PiiStrategy_PII_STRATEGY_TOKENIZE PiiStrategy = 1
+	// Non-deterministic entity-anchored encryption for non-joinable sensitive fields.
+	PiiStrategy_PII_STRATEGY_ENCRYPT PiiStrategy = 2
+)
+
+// Enum value maps for PiiStrategy.
+var (
+	PiiStrategy_name = map[int32]string{
+		0: "PII_STRATEGY_UNSPECIFIED",
+		1: "PII_STRATEGY_TOKENIZE",
+		2: "PII_STRATEGY_ENCRYPT",
+	}
+	PiiStrategy_value = map[string]int32{
+		"PII_STRATEGY_UNSPECIFIED": 0,
+		"PII_STRATEGY_TOKENIZE":    1,
+		"PII_STRATEGY_ENCRYPT":     2,
+	}
+)
+
+func (x PiiStrategy) Enum() *PiiStrategy {
+	p := new(PiiStrategy)
+	*p = x
+	return p
+}
+
+func (x PiiStrategy) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PiiStrategy) Descriptor() protoreflect.EnumDescriptor {
+	return file_hub_v1_contract_proto_enumTypes[6].Descriptor()
+}
+
+func (PiiStrategy) Type() protoreflect.EnumType {
+	return &file_hub_v1_contract_proto_enumTypes[6]
+}
+
+func (x PiiStrategy) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PiiStrategy.Descriptor instead.
+func (PiiStrategy) EnumDescriptor() ([]byte, []int) {
+	return file_hub_v1_contract_proto_rawDescGZIP(), []int{6}
+}
+
 // DataContract defines the structure for the logical schema blueprint.
 type DataContract struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
@@ -677,7 +730,7 @@ type Field struct {
 	SourceName string `protobuf:"bytes,15,opt,name=source_name,json=sourceName,proto3" json:"source_name,omitempty"`
 	// True if the field was truncated due to recursion limits.
 	Truncated bool `protobuf:"varint,16,opt,name=truncated,proto3" json:"truncated,omitempty"`
-	// Arbitrary metadata for the field.
+	// Arbitrary metadata for the field (e.g., "aad_field" override key for ENCRYPT fields).
 	Metadata map[string]string `protobuf:"bytes,17,rep,name=metadata,proto3" json:"metadata,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// Reference to the IdentityDomain governing pseudonymization for this specific context.
 	// Only needs to be defined on the "Anchor" field of a context group.
@@ -695,7 +748,9 @@ type Field struct {
 	// Alternate semantic names or synonyms for natural language discovery and agent routing.
 	Synonyms []string `protobuf:"bytes,24,rep,name=synonyms,proto3" json:"synonyms,omitempty"`
 	// Sensitivity classification tier for the field.
-	Sensitivity   SensitivityLevel `protobuf:"varint,25,opt,name=sensitivity,proto3,enum=hub.v1.SensitivityLevel" json:"sensitivity,omitempty"`
+	Sensitivity SensitivityLevel `protobuf:"varint,25,opt,name=sensitivity,proto3,enum=hub.v1.SensitivityLevel" json:"sensitivity,omitempty"`
+	// Protection strategy applied to the field when marked as PII.
+	PiiStrategy   PiiStrategy `protobuf:"varint,26,opt,name=pii_strategy,json=piiStrategy,proto3,enum=hub.v1.PiiStrategy" json:"pii_strategy,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -903,6 +958,13 @@ func (x *Field) GetSensitivity() SensitivityLevel {
 		return x.Sensitivity
 	}
 	return SensitivityLevel_SENSITIVITY_LEVEL_UNSPECIFIED
+}
+
+func (x *Field) GetPiiStrategy() PiiStrategy {
+	if x != nil {
+		return x.PiiStrategy
+	}
+	return PiiStrategy_PII_STRATEGY_UNSPECIFIED
 }
 
 // Constraints defines data quality rules for a field.
@@ -1113,7 +1175,8 @@ const file_hub_v1_contract_proto_rawDesc = "" +
 	"source_url\x18\f \x01(\tR\tsourceUrl\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xf8\t\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xb0\n" +
+	"\n" +
 	"\x05Field\x12\x1b\n" +
 	"\x04name\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12.\n" +
@@ -1148,7 +1211,8 @@ const file_hub_v1_contract_proto_rawDesc = "" +
 	"visibility\x18\x17 \x01(\x0e2\x17.hub.v1.FieldVisibilityR\n" +
 	"visibility\x12\x1a\n" +
 	"\bsynonyms\x18\x18 \x03(\tR\bsynonyms\x12:\n" +
-	"\vsensitivity\x18\x19 \x01(\x0e2\x18.hub.v1.SensitivityLevelR\vsensitivity\x1a;\n" +
+	"\vsensitivity\x18\x19 \x01(\x0e2\x18.hub.v1.SensitivityLevelR\vsensitivity\x126\n" +
+	"\fpii_strategy\x18\x1a \x01(\x0e2\x13.hub.v1.PiiStrategyR\vpiiStrategy\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc3\x05\n" +
@@ -1231,7 +1295,11 @@ const file_hub_v1_contract_proto_rawDesc = "" +
 	"\x18SENSITIVITY_LEVEL_PUBLIC\x10\x01\x12\x1e\n" +
 	"\x1aSENSITIVITY_LEVEL_INTERNAL\x10\x02\x12\"\n" +
 	"\x1eSENSITIVITY_LEVEL_CONFIDENTIAL\x10\x03\x12 \n" +
-	"\x1cSENSITIVITY_LEVEL_RESTRICTED\x10\x04B\x95\x01\n" +
+	"\x1cSENSITIVITY_LEVEL_RESTRICTED\x10\x04*\x94\x01\n" +
+	"\vPiiStrategy\x12\x1c\n" +
+	"\x18PII_STRATEGY_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15PII_STRATEGY_TOKENIZE\x10\x01\x12\x18\n" +
+	"\x14PII_STRATEGY_ENCRYPT\x10\x02\"\x04\b\x03\x10\x03\"\x04\b\x04\x10\x04*\x11PII_STRATEGY_MASK*\x13PII_STRATEGY_REDACTB\x95\x01\n" +
 	"\n" +
 	"com.hub.v1B\rContractProtoP\x01Z?github.com/supercargo-dev/supercargo-sdk-go/gen/go/hub/v1;hubv1\xa2\x02\x03HXX\xaa\x02\x06Hub.V1\xca\x02\x06Hub\\V1\xe2\x02\x12Hub\\V1\\GPBMetadata\xea\x02\aHub::V1b\x06proto3"
 
@@ -1247,7 +1315,7 @@ func file_hub_v1_contract_proto_rawDescGZIP() []byte {
 	return file_hub_v1_contract_proto_rawDescData
 }
 
-var file_hub_v1_contract_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
+var file_hub_v1_contract_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
 var file_hub_v1_contract_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_hub_v1_contract_proto_goTypes = []any{
 	(DataType)(0),          // 0: hub.v1.DataType
@@ -1256,42 +1324,44 @@ var file_hub_v1_contract_proto_goTypes = []any{
 	(CompatibilityMode)(0), // 3: hub.v1.CompatibilityMode
 	(ValidationPolicy)(0),  // 4: hub.v1.ValidationPolicy
 	(SensitivityLevel)(0),  // 5: hub.v1.SensitivityLevel
-	(*DataContract)(nil),   // 6: hub.v1.DataContract
-	(*Meta)(nil),           // 7: hub.v1.Meta
-	(*Field)(nil),          // 8: hub.v1.Field
-	(*Constraints)(nil),    // 9: hub.v1.Constraints
-	nil,                    // 10: hub.v1.Meta.LabelsEntry
-	nil,                    // 11: hub.v1.Field.MetadataEntry
-	(*SLA)(nil),            // 12: hub.v1.SLA
-	(*Health)(nil),         // 13: hub.v1.Health
-	(LifecycleStatus)(0),   // 14: hub.v1.LifecycleStatus
-	(*TermsOfUse)(nil),     // 15: hub.v1.TermsOfUse
-	(*Context)(nil),        // 16: hub.v1.Context
+	(PiiStrategy)(0),       // 6: hub.v1.PiiStrategy
+	(*DataContract)(nil),   // 7: hub.v1.DataContract
+	(*Meta)(nil),           // 8: hub.v1.Meta
+	(*Field)(nil),          // 9: hub.v1.Field
+	(*Constraints)(nil),    // 10: hub.v1.Constraints
+	nil,                    // 11: hub.v1.Meta.LabelsEntry
+	nil,                    // 12: hub.v1.Field.MetadataEntry
+	(*SLA)(nil),            // 13: hub.v1.SLA
+	(*Health)(nil),         // 14: hub.v1.Health
+	(LifecycleStatus)(0),   // 15: hub.v1.LifecycleStatus
+	(*TermsOfUse)(nil),     // 16: hub.v1.TermsOfUse
+	(*Context)(nil),        // 17: hub.v1.Context
 }
 var file_hub_v1_contract_proto_depIdxs = []int32{
-	7,  // 0: hub.v1.DataContract.meta:type_name -> hub.v1.Meta
-	8,  // 1: hub.v1.DataContract.schema:type_name -> hub.v1.Field
-	12, // 2: hub.v1.DataContract.sla:type_name -> hub.v1.SLA
-	13, // 3: hub.v1.DataContract.health:type_name -> hub.v1.Health
+	8,  // 0: hub.v1.DataContract.meta:type_name -> hub.v1.Meta
+	9,  // 1: hub.v1.DataContract.schema:type_name -> hub.v1.Field
+	13, // 2: hub.v1.DataContract.sla:type_name -> hub.v1.SLA
+	14, // 3: hub.v1.DataContract.health:type_name -> hub.v1.Health
 	5,  // 4: hub.v1.DataContract.sensitivity:type_name -> hub.v1.SensitivityLevel
-	14, // 5: hub.v1.DataContract.status:type_name -> hub.v1.LifecycleStatus
-	15, // 6: hub.v1.DataContract.terms_of_use:type_name -> hub.v1.TermsOfUse
-	16, // 7: hub.v1.DataContract.context:type_name -> hub.v1.Context
+	15, // 5: hub.v1.DataContract.status:type_name -> hub.v1.LifecycleStatus
+	16, // 6: hub.v1.DataContract.terms_of_use:type_name -> hub.v1.TermsOfUse
+	17, // 7: hub.v1.DataContract.context:type_name -> hub.v1.Context
 	4,  // 8: hub.v1.Meta.validation_policy:type_name -> hub.v1.ValidationPolicy
-	10, // 9: hub.v1.Meta.labels:type_name -> hub.v1.Meta.LabelsEntry
+	11, // 9: hub.v1.Meta.labels:type_name -> hub.v1.Meta.LabelsEntry
 	3,  // 10: hub.v1.Meta.compatibility_mode:type_name -> hub.v1.CompatibilityMode
 	0,  // 11: hub.v1.Field.type:type_name -> hub.v1.DataType
 	1,  // 12: hub.v1.Field.mode:type_name -> hub.v1.FieldMode
-	8,  // 13: hub.v1.Field.fields:type_name -> hub.v1.Field
-	9,  // 14: hub.v1.Field.constraints:type_name -> hub.v1.Constraints
-	11, // 15: hub.v1.Field.metadata:type_name -> hub.v1.Field.MetadataEntry
+	9,  // 13: hub.v1.Field.fields:type_name -> hub.v1.Field
+	10, // 14: hub.v1.Field.constraints:type_name -> hub.v1.Constraints
+	12, // 15: hub.v1.Field.metadata:type_name -> hub.v1.Field.MetadataEntry
 	2,  // 16: hub.v1.Field.visibility:type_name -> hub.v1.FieldVisibility
 	5,  // 17: hub.v1.Field.sensitivity:type_name -> hub.v1.SensitivityLevel
-	18, // [18:18] is the sub-list for method output_type
-	18, // [18:18] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	6,  // 18: hub.v1.Field.pii_strategy:type_name -> hub.v1.PiiStrategy
+	19, // [19:19] is the sub-list for method output_type
+	19, // [19:19] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_hub_v1_contract_proto_init() }
@@ -1306,7 +1376,7 @@ func file_hub_v1_contract_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hub_v1_contract_proto_rawDesc), len(file_hub_v1_contract_proto_rawDesc)),
-			NumEnums:      6,
+			NumEnums:      7,
 			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   0,

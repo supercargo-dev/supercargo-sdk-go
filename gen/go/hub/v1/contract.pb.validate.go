@@ -762,6 +762,8 @@ func (m *Field) validate(all bool) error {
 
 	// no validation rules for Sensitivity
 
+	// no validation rules for PiiStrategy
+
 	if len(errors) > 0 {
 		return FieldMultiError(errors)
 	}

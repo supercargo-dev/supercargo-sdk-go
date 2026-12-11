@@ -11100,6 +11100,1030 @@ func (x *CloseIncidentResponse) GetAggregateState() HealthState {
 	return HealthState_HEALTH_STATE_UNSPECIFIED
 }
 
+type ListMonitoringTargetsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Optional grain/window filter ("hourly", "daily", "run"). Empty returns all enabled targets.
+	Window string `protobuf:"bytes,1,opt,name=window,proto3" json:"window,omitempty"`
+	// Optional BigQuery project filter.
+	Project string `protobuf:"bytes,2,opt,name=project,proto3" json:"project,omitempty"`
+	// When true, suppressed targets are omitted from the response.
+	ExcludeSuppressed bool `protobuf:"varint,3,opt,name=exclude_suppressed,json=excludeSuppressed,proto3" json:"exclude_suppressed,omitempty"`
+	// When true, includes filtered lineage_edges and degraded_ancestors for root-cause deduplication.
+	IncludeLineage bool `protobuf:"varint,4,opt,name=include_lineage,json=includeLineage,proto3" json:"include_lineage,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ListMonitoringTargetsRequest) Reset() {
+	*x = ListMonitoringTargetsRequest{}
+	mi := &file_hub_v1_hub_proto_msgTypes[146]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMonitoringTargetsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMonitoringTargetsRequest) ProtoMessage() {}
+
+func (x *ListMonitoringTargetsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hub_v1_hub_proto_msgTypes[146]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMonitoringTargetsRequest.ProtoReflect.Descriptor instead.
+func (*ListMonitoringTargetsRequest) Descriptor() ([]byte, []int) {
+	return file_hub_v1_hub_proto_rawDescGZIP(), []int{146}
+}
+
+func (x *ListMonitoringTargetsRequest) GetWindow() string {
+	if x != nil {
+		return x.Window
+	}
+	return ""
+}
+
+func (x *ListMonitoringTargetsRequest) GetProject() string {
+	if x != nil {
+		return x.Project
+	}
+	return ""
+}
+
+func (x *ListMonitoringTargetsRequest) GetExcludeSuppressed() bool {
+	if x != nil {
+		return x.ExcludeSuppressed
+	}
+	return false
+}
+
+func (x *ListMonitoringTargetsRequest) GetIncludeLineage() bool {
+	if x != nil {
+		return x.IncludeLineage
+	}
+	return false
+}
+
+// MonitoringGuardrailOverride defines a Tier 1 Hub guardrail override scoped to an asset, optional field, and optional statistic.
+type MonitoringGuardrailOverride struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	AssetUrn             string                 `protobuf:"bytes,1,opt,name=asset_urn,json=assetUrn,proto3" json:"asset_urn,omitempty"`
+	FieldName            string                 `protobuf:"bytes,2,opt,name=field_name,json=fieldName,proto3" json:"field_name,omitempty"`
+	StatType             string                 `protobuf:"bytes,3,opt,name=stat_type,json=statType,proto3" json:"stat_type,omitempty"`
+	AnomalyProbThreshold *float64               `protobuf:"fixed64,4,opt,name=anomaly_prob_threshold,json=anomalyProbThreshold,proto3,oneof" json:"anomaly_prob_threshold,omitempty"`
+	MinAbsDelta          *float64               `protobuf:"fixed64,5,opt,name=min_abs_delta,json=minAbsDelta,proto3,oneof" json:"min_abs_delta,omitempty"`
+	MinRelDeltaPct       *float64               `protobuf:"fixed64,6,opt,name=min_rel_delta_pct,json=minRelDeltaPct,proto3,oneof" json:"min_rel_delta_pct,omitempty"`
+	Direction            string                 `protobuf:"bytes,7,opt,name=direction,proto3" json:"direction,omitempty"`
+	DetectionMode        string                 `protobuf:"bytes,8,opt,name=detection_mode,json=detectionMode,proto3" json:"detection_mode,omitempty"`
+	Sensitivity          string                 `protobuf:"bytes,9,opt,name=sensitivity,proto3" json:"sensitivity,omitempty"`
+	FalseAlarmCount      int32                  `protobuf:"varint,10,opt,name=false_alarm_count,json=falseAlarmCount,proto3" json:"false_alarm_count,omitempty"`
+	ThresholdBefore      *float64               `protobuf:"fixed64,11,opt,name=threshold_before,json=thresholdBefore,proto3,oneof" json:"threshold_before,omitempty"`
+	UpdatedBy            string                 `protobuf:"bytes,12,opt,name=updated_by,json=updatedBy,proto3" json:"updated_by,omitempty"`
+	UpdateReason         string                 `protobuf:"bytes,13,opt,name=update_reason,json=updateReason,proto3" json:"update_reason,omitempty"`
+	UpdatedAt            *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *MonitoringGuardrailOverride) Reset() {
+	*x = MonitoringGuardrailOverride{}
+	mi := &file_hub_v1_hub_proto_msgTypes[147]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MonitoringGuardrailOverride) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MonitoringGuardrailOverride) ProtoMessage() {}
+
+func (x *MonitoringGuardrailOverride) ProtoReflect() protoreflect.Message {
+	mi := &file_hub_v1_hub_proto_msgTypes[147]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MonitoringGuardrailOverride.ProtoReflect.Descriptor instead.
+func (*MonitoringGuardrailOverride) Descriptor() ([]byte, []int) {
+	return file_hub_v1_hub_proto_rawDescGZIP(), []int{147}
+}
+
+func (x *MonitoringGuardrailOverride) GetAssetUrn() string {
+	if x != nil {
+		return x.AssetUrn
+	}
+	return ""
+}
+
+func (x *MonitoringGuardrailOverride) GetFieldName() string {
+	if x != nil {
+		return x.FieldName
+	}
+	return ""
+}
+
+func (x *MonitoringGuardrailOverride) GetStatType() string {
+	if x != nil {
+		return x.StatType
+	}
+	return ""
+}
+
+func (x *MonitoringGuardrailOverride) GetAnomalyProbThreshold() float64 {
+	if x != nil && x.AnomalyProbThreshold != nil {
+		return *x.AnomalyProbThreshold
+	}
+	return 0
+}
+
+func (x *MonitoringGuardrailOverride) GetMinAbsDelta() float64 {
+	if x != nil && x.MinAbsDelta != nil {
+		return *x.MinAbsDelta
+	}
+	return 0
+}
+
+func (x *MonitoringGuardrailOverride) GetMinRelDeltaPct() float64 {
+	if x != nil && x.MinRelDeltaPct != nil {
+		return *x.MinRelDeltaPct
+	}
+	return 0
+}
+
+func (x *MonitoringGuardrailOverride) GetDirection() string {
+	if x != nil {
+		return x.Direction
+	}
+	return ""
+}
+
+func (x *MonitoringGuardrailOverride) GetDetectionMode() string {
+	if x != nil {
+		return x.DetectionMode
+	}
+	return ""
+}
+
+func (x *MonitoringGuardrailOverride) GetSensitivity() string {
+	if x != nil {
+		return x.Sensitivity
+	}
+	return ""
+}
+
+func (x *MonitoringGuardrailOverride) GetFalseAlarmCount() int32 {
+	if x != nil {
+		return x.FalseAlarmCount
+	}
+	return 0
+}
+
+func (x *MonitoringGuardrailOverride) GetThresholdBefore() float64 {
+	if x != nil && x.ThresholdBefore != nil {
+		return *x.ThresholdBefore
+	}
+	return 0
+}
+
+func (x *MonitoringGuardrailOverride) GetUpdatedBy() string {
+	if x != nil {
+		return x.UpdatedBy
+	}
+	return ""
+}
+
+func (x *MonitoringGuardrailOverride) GetUpdateReason() string {
+	if x != nil {
+		return x.UpdateReason
+	}
+	return ""
+}
+
+func (x *MonitoringGuardrailOverride) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+// LineageEdgeSummary represents a directed lineage edge returned with monitoring targets for root-cause deduplication.
+type LineageEdgeSummary struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FromFqn       string                 `protobuf:"bytes,1,opt,name=from_fqn,json=fromFqn,proto3" json:"from_fqn,omitempty"`
+	ToFqn         string                 `protobuf:"bytes,2,opt,name=to_fqn,json=toFqn,proto3" json:"to_fqn,omitempty"`
+	Kind          string                 `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	Granularity   string                 `protobuf:"bytes,4,opt,name=granularity,proto3" json:"granularity,omitempty"`
+	Confidence    string                 `protobuf:"bytes,5,opt,name=confidence,proto3" json:"confidence,omitempty"`
+	SourceSystem  string                 `protobuf:"bytes,6,opt,name=source_system,json=sourceSystem,proto3" json:"source_system,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LineageEdgeSummary) Reset() {
+	*x = LineageEdgeSummary{}
+	mi := &file_hub_v1_hub_proto_msgTypes[148]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LineageEdgeSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LineageEdgeSummary) ProtoMessage() {}
+
+func (x *LineageEdgeSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_hub_v1_hub_proto_msgTypes[148]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LineageEdgeSummary.ProtoReflect.Descriptor instead.
+func (*LineageEdgeSummary) Descriptor() ([]byte, []int) {
+	return file_hub_v1_hub_proto_rawDescGZIP(), []int{148}
+}
+
+func (x *LineageEdgeSummary) GetFromFqn() string {
+	if x != nil {
+		return x.FromFqn
+	}
+	return ""
+}
+
+func (x *LineageEdgeSummary) GetToFqn() string {
+	if x != nil {
+		return x.ToFqn
+	}
+	return ""
+}
+
+func (x *LineageEdgeSummary) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *LineageEdgeSummary) GetGranularity() string {
+	if x != nil {
+		return x.Granularity
+	}
+	return ""
+}
+
+func (x *LineageEdgeSummary) GetConfidence() string {
+	if x != nil {
+		return x.Confidence
+	}
+	return ""
+}
+
+func (x *LineageEdgeSummary) GetSourceSystem() string {
+	if x != nil {
+		return x.SourceSystem
+	}
+	return ""
+}
+
+// OpenIncidentSummary represents an open or acknowledged incident attached to an ancestor or monitored asset.
+type OpenIncidentSummary struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	IncidentId    string                 `protobuf:"bytes,1,opt,name=incident_id,json=incidentId,proto3" json:"incident_id,omitempty"`
+	AssetUrn      string                 `protobuf:"bytes,2,opt,name=asset_urn,json=assetUrn,proto3" json:"asset_urn,omitempty"`
+	Reporter      string                 `protobuf:"bytes,3,opt,name=reporter,proto3" json:"reporter,omitempty"`
+	Category      string                 `protobuf:"bytes,4,opt,name=category,proto3" json:"category,omitempty"`
+	Subtype       string                 `protobuf:"bytes,5,opt,name=subtype,proto3" json:"subtype,omitempty"`
+	IncidentType  string                 `protobuf:"bytes,6,opt,name=incident_type,json=incidentType,proto3" json:"incident_type,omitempty"`
+	Reason        string                 `protobuf:"bytes,7,opt,name=reason,proto3" json:"reason,omitempty"`
+	Status        IncidentStatus         `protobuf:"varint,8,opt,name=status,proto3,enum=hub.v1.IncidentStatus" json:"status,omitempty"`
+	HealthState   HealthState            `protobuf:"varint,9,opt,name=health_state,json=healthState,proto3,enum=hub.v1.HealthState" json:"health_state,omitempty"`
+	StartedAt     *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	LastSeenAt    *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=last_seen_at,json=lastSeenAt,proto3" json:"last_seen_at,omitempty"`
+	Metadata      map[string]string      `protobuf:"bytes,12,rep,name=metadata,proto3" json:"metadata,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenIncidentSummary) Reset() {
+	*x = OpenIncidentSummary{}
+	mi := &file_hub_v1_hub_proto_msgTypes[149]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenIncidentSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenIncidentSummary) ProtoMessage() {}
+
+func (x *OpenIncidentSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_hub_v1_hub_proto_msgTypes[149]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenIncidentSummary.ProtoReflect.Descriptor instead.
+func (*OpenIncidentSummary) Descriptor() ([]byte, []int) {
+	return file_hub_v1_hub_proto_rawDescGZIP(), []int{149}
+}
+
+func (x *OpenIncidentSummary) GetIncidentId() string {
+	if x != nil {
+		return x.IncidentId
+	}
+	return ""
+}
+
+func (x *OpenIncidentSummary) GetAssetUrn() string {
+	if x != nil {
+		return x.AssetUrn
+	}
+	return ""
+}
+
+func (x *OpenIncidentSummary) GetReporter() string {
+	if x != nil {
+		return x.Reporter
+	}
+	return ""
+}
+
+func (x *OpenIncidentSummary) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
+func (x *OpenIncidentSummary) GetSubtype() string {
+	if x != nil {
+		return x.Subtype
+	}
+	return ""
+}
+
+func (x *OpenIncidentSummary) GetIncidentType() string {
+	if x != nil {
+		return x.IncidentType
+	}
+	return ""
+}
+
+func (x *OpenIncidentSummary) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *OpenIncidentSummary) GetStatus() IncidentStatus {
+	if x != nil {
+		return x.Status
+	}
+	return IncidentStatus_INCIDENT_STATUS_UNSPECIFIED
+}
+
+func (x *OpenIncidentSummary) GetHealthState() HealthState {
+	if x != nil {
+		return x.HealthState
+	}
+	return HealthState_HEALTH_STATE_UNSPECIFIED
+}
+
+func (x *OpenIncidentSummary) GetStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartedAt
+	}
+	return nil
+}
+
+func (x *OpenIncidentSummary) GetLastSeenAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastSeenAt
+	}
+	return nil
+}
+
+func (x *OpenIncidentSummary) GetMetadata() map[string]string {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
+}
+
+type MonitoringTarget struct {
+	state                  protoimpl.MessageState         `protogen:"open.v1"`
+	ProductUrn             string                         `protobuf:"bytes,1,opt,name=product_urn,json=productUrn,proto3" json:"product_urn,omitempty"`
+	PortName               string                         `protobuf:"bytes,2,opt,name=port_name,json=portName,proto3" json:"port_name,omitempty"`
+	TableFqn               string                         `protobuf:"bytes,3,opt,name=table_fqn,json=tableFqn,proto3" json:"table_fqn,omitempty"`
+	AssetUrn               string                         `protobuf:"bytes,4,opt,name=asset_urn,json=assetUrn,proto3" json:"asset_urn,omitempty"`
+	Project                string                         `protobuf:"bytes,5,opt,name=project,proto3" json:"project,omitempty"`
+	Dataset                string                         `protobuf:"bytes,6,opt,name=dataset,proto3" json:"dataset,omitempty"`
+	Table                  string                         `protobuf:"bytes,7,opt,name=table,proto3" json:"table,omitempty"`
+	Location               string                         `protobuf:"bytes,8,opt,name=location,proto3" json:"location,omitempty"`
+	Monitoring             *OutputMonitoringConfig        `protobuf:"bytes,9,opt,name=monitoring,proto3" json:"monitoring,omitempty"`
+	EffectiveTier          SLATier                        `protobuf:"varint,10,opt,name=effective_tier,json=effectiveTier,proto3,enum=hub.v1.SLATier" json:"effective_tier,omitempty"`
+	EffectiveFreshnessSla  string                         `protobuf:"bytes,11,opt,name=effective_freshness_sla,json=effectiveFreshnessSla,proto3" json:"effective_freshness_sla,omitempty"`
+	Suppressed             bool                           `protobuf:"varint,12,opt,name=suppressed,proto3" json:"suppressed,omitempty"`
+	SuppressionReason      string                         `protobuf:"bytes,13,opt,name=suppression_reason,json=suppressionReason,proto3" json:"suppression_reason,omitempty"`
+	ColumnTypes            map[string]string              `protobuf:"bytes,14,rep,name=column_types,json=columnTypes,proto3" json:"column_types,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	PartitionBy            string                         `protobuf:"bytes,15,opt,name=partition_by,json=partitionBy,proto3" json:"partition_by,omitempty"`
+	CursorField            string                         `protobuf:"bytes,16,opt,name=cursor_field,json=cursorField,proto3" json:"cursor_field,omitempty"`
+	RequirePartitionFilter bool                           `protobuf:"varint,17,opt,name=require_partition_filter,json=requirePartitionFilter,proto3" json:"require_partition_filter,omitempty"`
+	GuardrailOverrides     []*MonitoringGuardrailOverride `protobuf:"bytes,18,rep,name=guardrail_overrides,json=guardrailOverrides,proto3" json:"guardrail_overrides,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *MonitoringTarget) Reset() {
+	*x = MonitoringTarget{}
+	mi := &file_hub_v1_hub_proto_msgTypes[150]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MonitoringTarget) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MonitoringTarget) ProtoMessage() {}
+
+func (x *MonitoringTarget) ProtoReflect() protoreflect.Message {
+	mi := &file_hub_v1_hub_proto_msgTypes[150]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MonitoringTarget.ProtoReflect.Descriptor instead.
+func (*MonitoringTarget) Descriptor() ([]byte, []int) {
+	return file_hub_v1_hub_proto_rawDescGZIP(), []int{150}
+}
+
+func (x *MonitoringTarget) GetProductUrn() string {
+	if x != nil {
+		return x.ProductUrn
+	}
+	return ""
+}
+
+func (x *MonitoringTarget) GetPortName() string {
+	if x != nil {
+		return x.PortName
+	}
+	return ""
+}
+
+func (x *MonitoringTarget) GetTableFqn() string {
+	if x != nil {
+		return x.TableFqn
+	}
+	return ""
+}
+
+func (x *MonitoringTarget) GetAssetUrn() string {
+	if x != nil {
+		return x.AssetUrn
+	}
+	return ""
+}
+
+func (x *MonitoringTarget) GetProject() string {
+	if x != nil {
+		return x.Project
+	}
+	return ""
+}
+
+func (x *MonitoringTarget) GetDataset() string {
+	if x != nil {
+		return x.Dataset
+	}
+	return ""
+}
+
+func (x *MonitoringTarget) GetTable() string {
+	if x != nil {
+		return x.Table
+	}
+	return ""
+}
+
+func (x *MonitoringTarget) GetLocation() string {
+	if x != nil {
+		return x.Location
+	}
+	return ""
+}
+
+func (x *MonitoringTarget) GetMonitoring() *OutputMonitoringConfig {
+	if x != nil {
+		return x.Monitoring
+	}
+	return nil
+}
+
+func (x *MonitoringTarget) GetEffectiveTier() SLATier {
+	if x != nil {
+		return x.EffectiveTier
+	}
+	return SLATier_SLA_TIER_UNSPECIFIED
+}
+
+func (x *MonitoringTarget) GetEffectiveFreshnessSla() string {
+	if x != nil {
+		return x.EffectiveFreshnessSla
+	}
+	return ""
+}
+
+func (x *MonitoringTarget) GetSuppressed() bool {
+	if x != nil {
+		return x.Suppressed
+	}
+	return false
+}
+
+func (x *MonitoringTarget) GetSuppressionReason() string {
+	if x != nil {
+		return x.SuppressionReason
+	}
+	return ""
+}
+
+func (x *MonitoringTarget) GetColumnTypes() map[string]string {
+	if x != nil {
+		return x.ColumnTypes
+	}
+	return nil
+}
+
+func (x *MonitoringTarget) GetPartitionBy() string {
+	if x != nil {
+		return x.PartitionBy
+	}
+	return ""
+}
+
+func (x *MonitoringTarget) GetCursorField() string {
+	if x != nil {
+		return x.CursorField
+	}
+	return ""
+}
+
+func (x *MonitoringTarget) GetRequirePartitionFilter() bool {
+	if x != nil {
+		return x.RequirePartitionFilter
+	}
+	return false
+}
+
+func (x *MonitoringTarget) GetGuardrailOverrides() []*MonitoringGuardrailOverride {
+	if x != nil {
+		return x.GuardrailOverrides
+	}
+	return nil
+}
+
+type ListMonitoringTargetsResponse struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Targets           []*MonitoringTarget    `protobuf:"bytes,1,rep,name=targets,proto3" json:"targets,omitempty"`
+	LineageEdges      []*LineageEdgeSummary  `protobuf:"bytes,2,rep,name=lineage_edges,json=lineageEdges,proto3" json:"lineage_edges,omitempty"`
+	DegradedAncestors []*OpenIncidentSummary `protobuf:"bytes,3,rep,name=degraded_ancestors,json=degradedAncestors,proto3" json:"degraded_ancestors,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *ListMonitoringTargetsResponse) Reset() {
+	*x = ListMonitoringTargetsResponse{}
+	mi := &file_hub_v1_hub_proto_msgTypes[151]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMonitoringTargetsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMonitoringTargetsResponse) ProtoMessage() {}
+
+func (x *ListMonitoringTargetsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hub_v1_hub_proto_msgTypes[151]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMonitoringTargetsResponse.ProtoReflect.Descriptor instead.
+func (*ListMonitoringTargetsResponse) Descriptor() ([]byte, []int) {
+	return file_hub_v1_hub_proto_rawDescGZIP(), []int{151}
+}
+
+func (x *ListMonitoringTargetsResponse) GetTargets() []*MonitoringTarget {
+	if x != nil {
+		return x.Targets
+	}
+	return nil
+}
+
+func (x *ListMonitoringTargetsResponse) GetLineageEdges() []*LineageEdgeSummary {
+	if x != nil {
+		return x.LineageEdges
+	}
+	return nil
+}
+
+func (x *ListMonitoringTargetsResponse) GetDegradedAncestors() []*OpenIncidentSummary {
+	if x != nil {
+		return x.DegradedAncestors
+	}
+	return nil
+}
+
+// SubmitAnomalyFeedbackRequest submits a verdict for an open/closed incident or a standalone asset URN.
+type SubmitAnomalyFeedbackRequest struct {
+	state             protoimpl.MessageState   `protogen:"open.v1"`
+	IncidentId        string                   `protobuf:"bytes,1,opt,name=incident_id,json=incidentId,proto3" json:"incident_id,omitempty"`
+	AssetUrn          string                   `protobuf:"bytes,2,opt,name=asset_urn,json=assetUrn,proto3" json:"asset_urn,omitempty"`
+	FieldName         string                   `protobuf:"bytes,3,opt,name=field_name,json=fieldName,proto3" json:"field_name,omitempty"`
+	StatType          string                   `protobuf:"bytes,4,opt,name=stat_type,json=statType,proto3" json:"stat_type,omitempty"`
+	Grain             string                   `protobuf:"bytes,5,opt,name=grain,proto3" json:"grain,omitempty"`
+	Classification    AnomalyClassification    `protobuf:"varint,6,opt,name=classification,proto3,enum=hub.v1.AnomalyClassification" json:"classification,omitempty"`
+	RootCauseCategory AnomalyRootCauseCategory `protobuf:"varint,7,opt,name=root_cause_category,json=rootCauseCategory,proto3,enum=hub.v1.AnomalyRootCauseCategory" json:"root_cause_category,omitempty"`
+	Reason            string                   `protobuf:"bytes,8,opt,name=reason,proto3" json:"reason,omitempty"`
+	LinkedSnapshotId  string                   `protobuf:"bytes,9,opt,name=linked_snapshot_id,json=linkedSnapshotId,proto3" json:"linked_snapshot_id,omitempty"`
+	WindowStart       *timestamppb.Timestamp   `protobuf:"bytes,10,opt,name=window_start,json=windowStart,proto3" json:"window_start,omitempty"`
+	WindowEnd         *timestamppb.Timestamp   `protobuf:"bytes,11,opt,name=window_end,json=windowEnd,proto3" json:"window_end,omitempty"`
+	Source            string                   `protobuf:"bytes,12,opt,name=source,proto3" json:"source,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *SubmitAnomalyFeedbackRequest) Reset() {
+	*x = SubmitAnomalyFeedbackRequest{}
+	mi := &file_hub_v1_hub_proto_msgTypes[152]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubmitAnomalyFeedbackRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubmitAnomalyFeedbackRequest) ProtoMessage() {}
+
+func (x *SubmitAnomalyFeedbackRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hub_v1_hub_proto_msgTypes[152]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubmitAnomalyFeedbackRequest.ProtoReflect.Descriptor instead.
+func (*SubmitAnomalyFeedbackRequest) Descriptor() ([]byte, []int) {
+	return file_hub_v1_hub_proto_rawDescGZIP(), []int{152}
+}
+
+func (x *SubmitAnomalyFeedbackRequest) GetIncidentId() string {
+	if x != nil {
+		return x.IncidentId
+	}
+	return ""
+}
+
+func (x *SubmitAnomalyFeedbackRequest) GetAssetUrn() string {
+	if x != nil {
+		return x.AssetUrn
+	}
+	return ""
+}
+
+func (x *SubmitAnomalyFeedbackRequest) GetFieldName() string {
+	if x != nil {
+		return x.FieldName
+	}
+	return ""
+}
+
+func (x *SubmitAnomalyFeedbackRequest) GetStatType() string {
+	if x != nil {
+		return x.StatType
+	}
+	return ""
+}
+
+func (x *SubmitAnomalyFeedbackRequest) GetGrain() string {
+	if x != nil {
+		return x.Grain
+	}
+	return ""
+}
+
+func (x *SubmitAnomalyFeedbackRequest) GetClassification() AnomalyClassification {
+	if x != nil {
+		return x.Classification
+	}
+	return AnomalyClassification_ANOMALY_CLASSIFICATION_UNSPECIFIED
+}
+
+func (x *SubmitAnomalyFeedbackRequest) GetRootCauseCategory() AnomalyRootCauseCategory {
+	if x != nil {
+		return x.RootCauseCategory
+	}
+	return AnomalyRootCauseCategory_ANOMALY_ROOT_CAUSE_CATEGORY_UNSPECIFIED
+}
+
+func (x *SubmitAnomalyFeedbackRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *SubmitAnomalyFeedbackRequest) GetLinkedSnapshotId() string {
+	if x != nil {
+		return x.LinkedSnapshotId
+	}
+	return ""
+}
+
+func (x *SubmitAnomalyFeedbackRequest) GetWindowStart() *timestamppb.Timestamp {
+	if x != nil {
+		return x.WindowStart
+	}
+	return nil
+}
+
+func (x *SubmitAnomalyFeedbackRequest) GetWindowEnd() *timestamppb.Timestamp {
+	if x != nil {
+		return x.WindowEnd
+	}
+	return nil
+}
+
+func (x *SubmitAnomalyFeedbackRequest) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+type SubmitAnomalyFeedbackResponse struct {
+	state             protoimpl.MessageState       `protogen:"open.v1"`
+	Feedback          *AnomalyFeedback             `protobuf:"bytes,1,opt,name=feedback,proto3" json:"feedback,omitempty"`
+	Incident          *AssetIncident               `protobuf:"bytes,2,opt,name=incident,proto3" json:"incident,omitempty"`
+	TrafficLight      *TrafficLight                `protobuf:"bytes,3,opt,name=traffic_light,json=trafficLight,proto3" json:"traffic_light,omitempty"`
+	GuardrailOverride *MonitoringGuardrailOverride `protobuf:"bytes,4,opt,name=guardrail_override,json=guardrailOverride,proto3" json:"guardrail_override,omitempty"`
+	StateEpochBumped  bool                         `protobuf:"varint,5,opt,name=state_epoch_bumped,json=stateEpochBumped,proto3" json:"state_epoch_bumped,omitempty"`
+	CascadeQueued     bool                         `protobuf:"varint,6,opt,name=cascade_queued,json=cascadeQueued,proto3" json:"cascade_queued,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *SubmitAnomalyFeedbackResponse) Reset() {
+	*x = SubmitAnomalyFeedbackResponse{}
+	mi := &file_hub_v1_hub_proto_msgTypes[153]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubmitAnomalyFeedbackResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubmitAnomalyFeedbackResponse) ProtoMessage() {}
+
+func (x *SubmitAnomalyFeedbackResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hub_v1_hub_proto_msgTypes[153]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubmitAnomalyFeedbackResponse.ProtoReflect.Descriptor instead.
+func (*SubmitAnomalyFeedbackResponse) Descriptor() ([]byte, []int) {
+	return file_hub_v1_hub_proto_rawDescGZIP(), []int{153}
+}
+
+func (x *SubmitAnomalyFeedbackResponse) GetFeedback() *AnomalyFeedback {
+	if x != nil {
+		return x.Feedback
+	}
+	return nil
+}
+
+func (x *SubmitAnomalyFeedbackResponse) GetIncident() *AssetIncident {
+	if x != nil {
+		return x.Incident
+	}
+	return nil
+}
+
+func (x *SubmitAnomalyFeedbackResponse) GetTrafficLight() *TrafficLight {
+	if x != nil {
+		return x.TrafficLight
+	}
+	return nil
+}
+
+func (x *SubmitAnomalyFeedbackResponse) GetGuardrailOverride() *MonitoringGuardrailOverride {
+	if x != nil {
+		return x.GuardrailOverride
+	}
+	return nil
+}
+
+func (x *SubmitAnomalyFeedbackResponse) GetStateEpochBumped() bool {
+	if x != nil {
+		return x.StateEpochBumped
+	}
+	return false
+}
+
+func (x *SubmitAnomalyFeedbackResponse) GetCascadeQueued() bool {
+	if x != nil {
+		return x.CascadeQueued
+	}
+	return false
+}
+
+type ListAnomalyFeedbackRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	AssetUrn       string                 `protobuf:"bytes,1,opt,name=asset_urn,json=assetUrn,proto3" json:"asset_urn,omitempty"`
+	IncidentId     string                 `protobuf:"bytes,2,opt,name=incident_id,json=incidentId,proto3" json:"incident_id,omitempty"`
+	Classification AnomalyClassification  `protobuf:"varint,3,opt,name=classification,proto3,enum=hub.v1.AnomalyClassification" json:"classification,omitempty"`
+	PageSize       int32                  `protobuf:"varint,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken      string                 `protobuf:"bytes,5,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ListAnomalyFeedbackRequest) Reset() {
+	*x = ListAnomalyFeedbackRequest{}
+	mi := &file_hub_v1_hub_proto_msgTypes[154]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAnomalyFeedbackRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAnomalyFeedbackRequest) ProtoMessage() {}
+
+func (x *ListAnomalyFeedbackRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hub_v1_hub_proto_msgTypes[154]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAnomalyFeedbackRequest.ProtoReflect.Descriptor instead.
+func (*ListAnomalyFeedbackRequest) Descriptor() ([]byte, []int) {
+	return file_hub_v1_hub_proto_rawDescGZIP(), []int{154}
+}
+
+func (x *ListAnomalyFeedbackRequest) GetAssetUrn() string {
+	if x != nil {
+		return x.AssetUrn
+	}
+	return ""
+}
+
+func (x *ListAnomalyFeedbackRequest) GetIncidentId() string {
+	if x != nil {
+		return x.IncidentId
+	}
+	return ""
+}
+
+func (x *ListAnomalyFeedbackRequest) GetClassification() AnomalyClassification {
+	if x != nil {
+		return x.Classification
+	}
+	return AnomalyClassification_ANOMALY_CLASSIFICATION_UNSPECIFIED
+}
+
+func (x *ListAnomalyFeedbackRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListAnomalyFeedbackRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListAnomalyFeedbackResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Feedback      []*AnomalyFeedback     `protobuf:"bytes,1,rep,name=feedback,proto3" json:"feedback,omitempty"`
+	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAnomalyFeedbackResponse) Reset() {
+	*x = ListAnomalyFeedbackResponse{}
+	mi := &file_hub_v1_hub_proto_msgTypes[155]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAnomalyFeedbackResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAnomalyFeedbackResponse) ProtoMessage() {}
+
+func (x *ListAnomalyFeedbackResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hub_v1_hub_proto_msgTypes[155]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAnomalyFeedbackResponse.ProtoReflect.Descriptor instead.
+func (*ListAnomalyFeedbackResponse) Descriptor() ([]byte, []int) {
+	return file_hub_v1_hub_proto_rawDescGZIP(), []int{155}
+}
+
+func (x *ListAnomalyFeedbackResponse) GetFeedback() []*AnomalyFeedback {
+	if x != nil {
+		return x.Feedback
+	}
+	return nil
+}
+
+func (x *ListAnomalyFeedbackResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
 var File_hub_v1_hub_proto protoreflect.FileDescriptor
 
 const file_hub_v1_hub_proto_rawDesc = "" +
@@ -12041,7 +13065,135 @@ const file_hub_v1_hub_proto_rawDesc = "" +
 	"\x06reason\x18\x04 \x01(\tB\b\xfaB\x05r\x03\x18\x80 R\x06reason\"\x88\x01\n" +
 	"\x15CloseIncidentResponse\x121\n" +
 	"\bincident\x18\x01 \x01(\v2\x15.hub.v1.AssetIncidentR\bincident\x12<\n" +
-	"\x0faggregate_state\x18\x02 \x01(\x0e2\x13.hub.v1.HealthStateR\x0eaggregateState*\xa9\x01\n" +
+	"\x0faggregate_state\x18\x02 \x01(\x0e2\x13.hub.v1.HealthStateR\x0eaggregateState\"\xa8\x01\n" +
+	"\x1cListMonitoringTargetsRequest\x12\x16\n" +
+	"\x06window\x18\x01 \x01(\tR\x06window\x12\x18\n" +
+	"\aproject\x18\x02 \x01(\tR\aproject\x12-\n" +
+	"\x12exclude_suppressed\x18\x03 \x01(\bR\x11excludeSuppressed\x12'\n" +
+	"\x0finclude_lineage\x18\x04 \x01(\bR\x0eincludeLineage\"\x93\x06\n" +
+	"\x1bMonitoringGuardrailOverride\x12\x1b\n" +
+	"\tasset_urn\x18\x01 \x01(\tR\bassetUrn\x12\x1d\n" +
+	"\n" +
+	"field_name\x18\x02 \x01(\tR\tfieldName\x12\x1b\n" +
+	"\tstat_type\x18\x03 \x01(\tR\bstatType\x12R\n" +
+	"\x16anomaly_prob_threshold\x18\x04 \x01(\x01B\x17\xfaB\x14\x12\x12\x19ףp=\n" +
+	"\xd7\xef?)\xcd\xcc\xcc\xcc\xcc\xcc\xec?H\x00R\x14anomalyProbThreshold\x88\x01\x01\x127\n" +
+	"\rmin_abs_delta\x18\x05 \x01(\x01B\x0e\xfaB\v\x12\t)\x00\x00\x00\x00\x00\x00\x00\x00H\x01R\vminAbsDelta\x88\x01\x01\x12>\n" +
+	"\x11min_rel_delta_pct\x18\x06 \x01(\x01B\x0e\xfaB\v\x12\t)\x00\x00\x00\x00\x00\x00\x00\x00H\x02R\x0eminRelDeltaPct\x88\x01\x01\x12\x1c\n" +
+	"\tdirection\x18\a \x01(\tR\tdirection\x12%\n" +
+	"\x0edetection_mode\x18\b \x01(\tR\rdetectionMode\x12 \n" +
+	"\vsensitivity\x18\t \x01(\tR\vsensitivity\x123\n" +
+	"\x11false_alarm_count\x18\n" +
+	" \x01(\x05B\a\xfaB\x04\x1a\x02(\x00R\x0ffalseAlarmCount\x12G\n" +
+	"\x10threshold_before\x18\v \x01(\x01B\x17\xfaB\x14\x12\x12\x19ףp=\n" +
+	"\xd7\xef?)\xcd\xcc\xcc\xcc\xcc\xcc\xec?H\x03R\x0fthresholdBefore\x88\x01\x01\x12'\n" +
+	"\n" +
+	"updated_by\x18\f \x01(\tB\b\xfaB\x05r\x03\x18\x80\x02R\tupdatedBy\x12-\n" +
+	"\rupdate_reason\x18\r \x01(\tB\b\xfaB\x05r\x03\x18\xd0\x0fR\fupdateReason\x129\n" +
+	"\n" +
+	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\x19\n" +
+	"\x17_anomaly_prob_thresholdB\x10\n" +
+	"\x0e_min_abs_deltaB\x14\n" +
+	"\x12_min_rel_delta_pctB\x13\n" +
+	"\x11_threshold_before\"\xc1\x01\n" +
+	"\x12LineageEdgeSummary\x12\x19\n" +
+	"\bfrom_fqn\x18\x01 \x01(\tR\afromFqn\x12\x15\n" +
+	"\x06to_fqn\x18\x02 \x01(\tR\x05toFqn\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\x12 \n" +
+	"\vgranularity\x18\x04 \x01(\tR\vgranularity\x12\x1e\n" +
+	"\n" +
+	"confidence\x18\x05 \x01(\tR\n" +
+	"confidence\x12#\n" +
+	"\rsource_system\x18\x06 \x01(\tR\fsourceSystem\"\xc7\x04\n" +
+	"\x13OpenIncidentSummary\x12\x1f\n" +
+	"\vincident_id\x18\x01 \x01(\tR\n" +
+	"incidentId\x12\x1b\n" +
+	"\tasset_urn\x18\x02 \x01(\tR\bassetUrn\x12\x1a\n" +
+	"\breporter\x18\x03 \x01(\tR\breporter\x12\x1a\n" +
+	"\bcategory\x18\x04 \x01(\tR\bcategory\x12\x18\n" +
+	"\asubtype\x18\x05 \x01(\tR\asubtype\x12#\n" +
+	"\rincident_type\x18\x06 \x01(\tR\fincidentType\x12\x16\n" +
+	"\x06reason\x18\a \x01(\tR\x06reason\x12.\n" +
+	"\x06status\x18\b \x01(\x0e2\x16.hub.v1.IncidentStatusR\x06status\x126\n" +
+	"\fhealth_state\x18\t \x01(\x0e2\x13.hub.v1.HealthStateR\vhealthState\x129\n" +
+	"\n" +
+	"started_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12<\n" +
+	"\flast_seen_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"lastSeenAt\x12E\n" +
+	"\bmetadata\x18\f \x03(\v2).hub.v1.OpenIncidentSummary.MetadataEntryR\bmetadata\x1a;\n" +
+	"\rMetadataEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd3\x06\n" +
+	"\x10MonitoringTarget\x12\x1f\n" +
+	"\vproduct_urn\x18\x01 \x01(\tR\n" +
+	"productUrn\x12\x1b\n" +
+	"\tport_name\x18\x02 \x01(\tR\bportName\x12\x1b\n" +
+	"\ttable_fqn\x18\x03 \x01(\tR\btableFqn\x12\x1b\n" +
+	"\tasset_urn\x18\x04 \x01(\tR\bassetUrn\x12\x18\n" +
+	"\aproject\x18\x05 \x01(\tR\aproject\x12\x18\n" +
+	"\adataset\x18\x06 \x01(\tR\adataset\x12\x14\n" +
+	"\x05table\x18\a \x01(\tR\x05table\x12\x1a\n" +
+	"\blocation\x18\b \x01(\tR\blocation\x12>\n" +
+	"\n" +
+	"monitoring\x18\t \x01(\v2\x1e.hub.v1.OutputMonitoringConfigR\n" +
+	"monitoring\x126\n" +
+	"\x0eeffective_tier\x18\n" +
+	" \x01(\x0e2\x0f.hub.v1.SLATierR\reffectiveTier\x126\n" +
+	"\x17effective_freshness_sla\x18\v \x01(\tR\x15effectiveFreshnessSla\x12\x1e\n" +
+	"\n" +
+	"suppressed\x18\f \x01(\bR\n" +
+	"suppressed\x12-\n" +
+	"\x12suppression_reason\x18\r \x01(\tR\x11suppressionReason\x12L\n" +
+	"\fcolumn_types\x18\x0e \x03(\v2).hub.v1.MonitoringTarget.ColumnTypesEntryR\vcolumnTypes\x12!\n" +
+	"\fpartition_by\x18\x0f \x01(\tR\vpartitionBy\x12!\n" +
+	"\fcursor_field\x18\x10 \x01(\tR\vcursorField\x128\n" +
+	"\x18require_partition_filter\x18\x11 \x01(\bR\x16requirePartitionFilter\x12T\n" +
+	"\x13guardrail_overrides\x18\x12 \x03(\v2#.hub.v1.MonitoringGuardrailOverrideR\x12guardrailOverrides\x1a>\n" +
+	"\x10ColumnTypesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe0\x01\n" +
+	"\x1dListMonitoringTargetsResponse\x122\n" +
+	"\atargets\x18\x01 \x03(\v2\x18.hub.v1.MonitoringTargetR\atargets\x12?\n" +
+	"\rlineage_edges\x18\x02 \x03(\v2\x1a.hub.v1.LineageEdgeSummaryR\flineageEdges\x12J\n" +
+	"\x12degraded_ancestors\x18\x03 \x03(\v2\x1b.hub.v1.OpenIncidentSummaryR\x11degradedAncestors\"\x83\x05\n" +
+	"\x1cSubmitAnomalyFeedbackRequest\x12)\n" +
+	"\vincident_id\x18\x01 \x01(\tB\b\xfaB\x05r\x03\x18\x80\x02R\n" +
+	"incidentId\x12%\n" +
+	"\tasset_urn\x18\x02 \x01(\tB\b\xfaB\x05r\x03\x18\x80\x04R\bassetUrn\x12'\n" +
+	"\n" +
+	"field_name\x18\x03 \x01(\tB\b\xfaB\x05r\x03\x18\x80\x02R\tfieldName\x12%\n" +
+	"\tstat_type\x18\x04 \x01(\tB\b\xfaB\x05r\x03\x18\x80\x01R\bstatType\x12\x1d\n" +
+	"\x05grain\x18\x05 \x01(\tB\a\xfaB\x04r\x02\x18 R\x05grain\x12Q\n" +
+	"\x0eclassification\x18\x06 \x01(\x0e2\x1d.hub.v1.AnomalyClassificationB\n" +
+	"\xfaB\a\x82\x01\x04\x10\x01 \x00R\x0eclassification\x12Z\n" +
+	"\x13root_cause_category\x18\a \x01(\x0e2 .hub.v1.AnomalyRootCauseCategoryB\b\xfaB\x05\x82\x01\x02\x10\x01R\x11rootCauseCategory\x12 \n" +
+	"\x06reason\x18\b \x01(\tB\b\xfaB\x05r\x03\x18\xd0\x0fR\x06reason\x126\n" +
+	"\x12linked_snapshot_id\x18\t \x01(\tB\b\xfaB\x05r\x03\x18\x80\x02R\x10linkedSnapshotId\x12=\n" +
+	"\fwindow_start\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\vwindowStart\x129\n" +
+	"\n" +
+	"window_end\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\twindowEnd\x12\x1f\n" +
+	"\x06source\x18\f \x01(\tB\a\xfaB\x04r\x02\x18@R\x06source\"\xeb\x02\n" +
+	"\x1dSubmitAnomalyFeedbackResponse\x123\n" +
+	"\bfeedback\x18\x01 \x01(\v2\x17.hub.v1.AnomalyFeedbackR\bfeedback\x121\n" +
+	"\bincident\x18\x02 \x01(\v2\x15.hub.v1.AssetIncidentR\bincident\x129\n" +
+	"\rtraffic_light\x18\x03 \x01(\v2\x14.hub.v1.TrafficLightR\ftrafficLight\x12R\n" +
+	"\x12guardrail_override\x18\x04 \x01(\v2#.hub.v1.MonitoringGuardrailOverrideR\x11guardrailOverride\x12,\n" +
+	"\x12state_epoch_bumped\x18\x05 \x01(\bR\x10stateEpochBumped\x12%\n" +
+	"\x0ecascade_queued\x18\x06 \x01(\bR\rcascadeQueued\"\x91\x02\n" +
+	"\x1aListAnomalyFeedbackRequest\x12%\n" +
+	"\tasset_urn\x18\x01 \x01(\tB\b\xfaB\x05r\x03\x18\x80\x04R\bassetUrn\x12)\n" +
+	"\vincident_id\x18\x02 \x01(\tB\b\xfaB\x05r\x03\x18\x80\x02R\n" +
+	"incidentId\x12O\n" +
+	"\x0eclassification\x18\x03 \x01(\x0e2\x1d.hub.v1.AnomalyClassificationB\b\xfaB\x05\x82\x01\x02\x10\x01R\x0eclassification\x12'\n" +
+	"\tpage_size\x18\x04 \x01(\x05B\n" +
+	"\xfaB\a\x1a\x05\x18\xc8\x01(\x00R\bpageSize\x12'\n" +
+	"\n" +
+	"page_token\x18\x05 \x01(\tB\b\xfaB\x05r\x03\x18\x80\x02R\tpageToken\"z\n" +
+	"\x1bListAnomalyFeedbackResponse\x123\n" +
+	"\bfeedback\x18\x01 \x03(\v2\x17.hub.v1.AnomalyFeedbackR\bfeedback\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken*\xa9\x01\n" +
 	"\n" +
 	"RTBFStatus\x12\x1b\n" +
 	"\x17RTBF_STATUS_UNSPECIFIED\x10\x00\x12\x18\n" +
@@ -12137,7 +13289,7 @@ const file_hub_v1_hub_proto_rawDesc = "" +
 	"\"EDGE_CONFIDENCE_FILTER_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fEDGE_CONFIDENCE_FILTER_INFERRED\x10\x01\x12#\n" +
 	"\x1fEDGE_CONFIDENCE_FILTER_DECLARED\x10\x02\x12#\n" +
-	"\x1fEDGE_CONFIDENCE_FILTER_OBSERVED\x10\x032\xda&\n" +
+	"\x1fEDGE_CONFIDENCE_FILTER_OBSERVED\x10\x032\x86)\n" +
 	"\n" +
 	"HubService\x12R\n" +
 	"\x0fValidateProduct\x12\x1e.hub.v1.ValidateProductRequest\x1a\x1f.hub.v1.ValidateProductResponse\x12R\n" +
@@ -12202,7 +13354,10 @@ const file_hub_v1_hub_proto_rawDesc = "" +
 	"\x12ListAssetIncidents\x12!.hub.v1.ListAssetIncidentsRequest\x1a\".hub.v1.ListAssetIncidentsResponse\x12U\n" +
 	"\x10GetAssetIncident\x12\x1f.hub.v1.GetAssetIncidentRequest\x1a .hub.v1.GetAssetIncidentResponse\x12^\n" +
 	"\x13AcknowledgeIncident\x12\".hub.v1.AcknowledgeIncidentRequest\x1a#.hub.v1.AcknowledgeIncidentResponse\x12L\n" +
-	"\rCloseIncident\x12\x1c.hub.v1.CloseIncidentRequest\x1a\x1d.hub.v1.CloseIncidentResponseB\x90\x01\n" +
+	"\rCloseIncident\x12\x1c.hub.v1.CloseIncidentRequest\x1a\x1d.hub.v1.CloseIncidentResponse\x12d\n" +
+	"\x15ListMonitoringTargets\x12$.hub.v1.ListMonitoringTargetsRequest\x1a%.hub.v1.ListMonitoringTargetsResponse\x12d\n" +
+	"\x15SubmitAnomalyFeedback\x12$.hub.v1.SubmitAnomalyFeedbackRequest\x1a%.hub.v1.SubmitAnomalyFeedbackResponse\x12^\n" +
+	"\x13ListAnomalyFeedback\x12\".hub.v1.ListAnomalyFeedbackRequest\x1a#.hub.v1.ListAnomalyFeedbackResponseB\x90\x01\n" +
 	"\n" +
 	"com.hub.v1B\bHubProtoP\x01Z?github.com/supercargo-dev/supercargo-sdk-go/gen/go/hub/v1;hubv1\xa2\x02\x03HXX\xaa\x02\x06Hub.V1\xca\x02\x06Hub\\V1\xe2\x02\x12Hub\\V1\\GPBMetadata\xea\x02\aHub::V1b\x06proto3"
 
@@ -12219,7 +13374,7 @@ func file_hub_v1_hub_proto_rawDescGZIP() []byte {
 }
 
 var file_hub_v1_hub_proto_enumTypes = make([]protoimpl.EnumInfo, 16)
-var file_hub_v1_hub_proto_msgTypes = make([]protoimpl.MessageInfo, 155)
+var file_hub_v1_hub_proto_msgTypes = make([]protoimpl.MessageInfo, 167)
 var file_hub_v1_hub_proto_goTypes = []any{
 	(RTBFStatus)(0),                          // 0: hub.v1.RTBFStatus
 	(ImpactSeverity)(0),                      // 1: hub.v1.ImpactSeverity
@@ -12383,114 +13538,130 @@ var file_hub_v1_hub_proto_goTypes = []any{
 	(*AcknowledgeIncidentResponse)(nil),      // 159: hub.v1.AcknowledgeIncidentResponse
 	(*CloseIncidentRequest)(nil),             // 160: hub.v1.CloseIncidentRequest
 	(*CloseIncidentResponse)(nil),            // 161: hub.v1.CloseIncidentResponse
-	nil,                                      // 162: hub.v1.ReportAnomalyRequest.MetadataEntry
-	nil,                                      // 163: hub.v1.IngestEventRequest.MetadataEntry
-	nil,                                      // 164: hub.v1.GetTaxonomyMappingsResponse.PolicyTagsEntry
-	nil,                                      // 165: hub.v1.GetTaxonomyMappingsResponse.MaskingRulesEntry
-	nil,                                      // 166: hub.v1.DemandLock.SemanticFingerprintsEntry
-	nil,                                      // 167: hub.v1.SemanticDiffEntry.MetadataEntry
-	nil,                                      // 168: hub.v1.ListTrustScorecardsResponse.ScorecardsByUrnEntry
-	nil,                                      // 169: hub.v1.LineageEdgeDTO.MetadataEntry
-	nil,                                      // 170: hub.v1.LineageFieldEdgeDTO.MetadataEntry
-	(HealthState)(0),                         // 171: hub.v1.HealthState
-	(*timestamppb.Timestamp)(nil),            // 172: google.protobuf.Timestamp
-	(IncidentStatus)(0),                      // 173: hub.v1.IncidentStatus
-	(BacklinkStatus)(0),                      // 174: hub.v1.BacklinkStatus
-	(*Health)(nil),                           // 175: hub.v1.Health
-	(*DataContract)(nil),                     // 176: hub.v1.DataContract
-	(TriggerType)(0),                         // 177: hub.v1.TriggerType
-	(*Subscriber)(nil),                       // 178: hub.v1.Subscriber
-	(*ProductManifest)(nil),                  // 179: hub.v1.ProductManifest
-	(SyncStatus)(0),                          // 180: hub.v1.SyncStatus
-	(*BreakingChange)(nil),                   // 181: hub.v1.BreakingChange
-	(*BigQueryConfig)(nil),                   // 182: hub.v1.BigQueryConfig
-	(*v1.Entity)(nil),                        // 183: platform.v1.Entity
-	(*v1.Team)(nil),                          // 184: platform.v1.Team
-	(SLATier)(0),                             // 185: hub.v1.SLATier
-	(LensType)(0),                            // 186: hub.v1.LensType
-	(*ImportDemand)(nil),                     // 187: hub.v1.ImportDemand
-	(*TrustScorecard)(nil),                   // 188: hub.v1.TrustScorecard
-	(*NodeState)(nil),                        // 189: hub.v1.NodeState
-	(PIIPosture)(0),                          // 190: hub.v1.PIIPosture
-	(SensitivityLevel)(0),                    // 191: hub.v1.SensitivityLevel
-	(DetectionMode)(0),                       // 192: hub.v1.DetectionMode
-	(SourceOrigin)(0),                        // 193: hub.v1.SourceOrigin
-	(ReachabilityStatus)(0),                  // 194: hub.v1.ReachabilityStatus
-	(*SLAGap)(nil),                           // 195: hub.v1.SLAGap
-	(*ConsumerDriver)(nil),                   // 196: hub.v1.ConsumerDriver
-	(*AssetExemption)(nil),                   // 197: hub.v1.AssetExemption
-	(*ReachabilityReport)(nil),               // 198: hub.v1.ReachabilityReport
-	(*BrokenChainReport)(nil),                // 199: hub.v1.BrokenChainReport
-	(*TopologySignals)(nil),                  // 200: hub.v1.TopologySignals
-	(*TrafficLight)(nil),                     // 201: hub.v1.TrafficLight
-	(*AssetIncident)(nil),                    // 202: hub.v1.AssetIncident
-	(ResolutionType)(0),                      // 203: hub.v1.ResolutionType
+	(*ListMonitoringTargetsRequest)(nil),     // 162: hub.v1.ListMonitoringTargetsRequest
+	(*MonitoringGuardrailOverride)(nil),      // 163: hub.v1.MonitoringGuardrailOverride
+	(*LineageEdgeSummary)(nil),               // 164: hub.v1.LineageEdgeSummary
+	(*OpenIncidentSummary)(nil),              // 165: hub.v1.OpenIncidentSummary
+	(*MonitoringTarget)(nil),                 // 166: hub.v1.MonitoringTarget
+	(*ListMonitoringTargetsResponse)(nil),    // 167: hub.v1.ListMonitoringTargetsResponse
+	(*SubmitAnomalyFeedbackRequest)(nil),     // 168: hub.v1.SubmitAnomalyFeedbackRequest
+	(*SubmitAnomalyFeedbackResponse)(nil),    // 169: hub.v1.SubmitAnomalyFeedbackResponse
+	(*ListAnomalyFeedbackRequest)(nil),       // 170: hub.v1.ListAnomalyFeedbackRequest
+	(*ListAnomalyFeedbackResponse)(nil),      // 171: hub.v1.ListAnomalyFeedbackResponse
+	nil,                                      // 172: hub.v1.ReportAnomalyRequest.MetadataEntry
+	nil,                                      // 173: hub.v1.IngestEventRequest.MetadataEntry
+	nil,                                      // 174: hub.v1.GetTaxonomyMappingsResponse.PolicyTagsEntry
+	nil,                                      // 175: hub.v1.GetTaxonomyMappingsResponse.MaskingRulesEntry
+	nil,                                      // 176: hub.v1.DemandLock.SemanticFingerprintsEntry
+	nil,                                      // 177: hub.v1.SemanticDiffEntry.MetadataEntry
+	nil,                                      // 178: hub.v1.ListTrustScorecardsResponse.ScorecardsByUrnEntry
+	nil,                                      // 179: hub.v1.LineageEdgeDTO.MetadataEntry
+	nil,                                      // 180: hub.v1.LineageFieldEdgeDTO.MetadataEntry
+	nil,                                      // 181: hub.v1.OpenIncidentSummary.MetadataEntry
+	nil,                                      // 182: hub.v1.MonitoringTarget.ColumnTypesEntry
+	(HealthState)(0),                         // 183: hub.v1.HealthState
+	(*timestamppb.Timestamp)(nil),            // 184: google.protobuf.Timestamp
+	(IncidentStatus)(0),                      // 185: hub.v1.IncidentStatus
+	(BacklinkStatus)(0),                      // 186: hub.v1.BacklinkStatus
+	(*Health)(nil),                           // 187: hub.v1.Health
+	(*DataContract)(nil),                     // 188: hub.v1.DataContract
+	(TriggerType)(0),                         // 189: hub.v1.TriggerType
+	(*Subscriber)(nil),                       // 190: hub.v1.Subscriber
+	(*ProductManifest)(nil),                  // 191: hub.v1.ProductManifest
+	(SyncStatus)(0),                          // 192: hub.v1.SyncStatus
+	(*BreakingChange)(nil),                   // 193: hub.v1.BreakingChange
+	(*BigQueryConfig)(nil),                   // 194: hub.v1.BigQueryConfig
+	(*v1.Entity)(nil),                        // 195: platform.v1.Entity
+	(*v1.Team)(nil),                          // 196: platform.v1.Team
+	(SLATier)(0),                             // 197: hub.v1.SLATier
+	(LensType)(0),                            // 198: hub.v1.LensType
+	(*ImportDemand)(nil),                     // 199: hub.v1.ImportDemand
+	(*TrustScorecard)(nil),                   // 200: hub.v1.TrustScorecard
+	(*NodeState)(nil),                        // 201: hub.v1.NodeState
+	(PIIPosture)(0),                          // 202: hub.v1.PIIPosture
+	(SensitivityLevel)(0),                    // 203: hub.v1.SensitivityLevel
+	(DetectionMode)(0),                       // 204: hub.v1.DetectionMode
+	(SourceOrigin)(0),                        // 205: hub.v1.SourceOrigin
+	(ReachabilityStatus)(0),                  // 206: hub.v1.ReachabilityStatus
+	(*SLAGap)(nil),                           // 207: hub.v1.SLAGap
+	(*ConsumerDriver)(nil),                   // 208: hub.v1.ConsumerDriver
+	(*AssetExemption)(nil),                   // 209: hub.v1.AssetExemption
+	(*ReachabilityReport)(nil),               // 210: hub.v1.ReachabilityReport
+	(*BrokenChainReport)(nil),                // 211: hub.v1.BrokenChainReport
+	(*TopologySignals)(nil),                  // 212: hub.v1.TopologySignals
+	(*TrafficLight)(nil),                     // 213: hub.v1.TrafficLight
+	(*AssetIncident)(nil),                    // 214: hub.v1.AssetIncident
+	(ResolutionType)(0),                      // 215: hub.v1.ResolutionType
+	(*OutputMonitoringConfig)(nil),           // 216: hub.v1.OutputMonitoringConfig
+	(AnomalyClassification)(0),               // 217: hub.v1.AnomalyClassification
+	(AnomalyRootCauseCategory)(0),            // 218: hub.v1.AnomalyRootCauseCategory
+	(*AnomalyFeedback)(nil),                  // 219: hub.v1.AnomalyFeedback
 }
 var file_hub_v1_hub_proto_depIdxs = []int32{
-	171, // 0: hub.v1.ReportAnomalyRequest.state:type_name -> hub.v1.HealthState
-	162, // 1: hub.v1.ReportAnomalyRequest.metadata:type_name -> hub.v1.ReportAnomalyRequest.MetadataEntry
-	172, // 2: hub.v1.ReportAnomalyRequest.timestamp:type_name -> google.protobuf.Timestamp
-	173, // 3: hub.v1.ReportAnomalyResponse.status:type_name -> hub.v1.IncidentStatus
-	171, // 4: hub.v1.ReportAnomalyResponse.aggregate_state:type_name -> hub.v1.HealthState
-	174, // 5: hub.v1.ReportAnomalyResponse.backlink_status:type_name -> hub.v1.BacklinkStatus
-	175, // 6: hub.v1.GetHealthResponse.health:type_name -> hub.v1.Health
-	175, // 7: hub.v1.GetHealthHistoryResponse.history:type_name -> hub.v1.Health
+	183, // 0: hub.v1.ReportAnomalyRequest.state:type_name -> hub.v1.HealthState
+	172, // 1: hub.v1.ReportAnomalyRequest.metadata:type_name -> hub.v1.ReportAnomalyRequest.MetadataEntry
+	184, // 2: hub.v1.ReportAnomalyRequest.timestamp:type_name -> google.protobuf.Timestamp
+	185, // 3: hub.v1.ReportAnomalyResponse.status:type_name -> hub.v1.IncidentStatus
+	183, // 4: hub.v1.ReportAnomalyResponse.aggregate_state:type_name -> hub.v1.HealthState
+	186, // 5: hub.v1.ReportAnomalyResponse.backlink_status:type_name -> hub.v1.BacklinkStatus
+	187, // 6: hub.v1.GetHealthResponse.health:type_name -> hub.v1.Health
+	187, // 7: hub.v1.GetHealthHistoryResponse.history:type_name -> hub.v1.Health
 	13,  // 8: hub.v1.GetBlastRadiusRequest.view:type_name -> hub.v1.LineageView
 	23,  // 9: hub.v1.GetBlastRadiusResponse.downstream_nodes:type_name -> hub.v1.BlastRadiusNode
 	13,  // 10: hub.v1.GetRootCauseRequest.view:type_name -> hub.v1.LineageView
-	171, // 11: hub.v1.RootCauseChainNode.state:type_name -> hub.v1.HealthState
-	172, // 12: hub.v1.RootCauseChainNode.last_updated_at:type_name -> google.protobuf.Timestamp
+	183, // 11: hub.v1.RootCauseChainNode.state:type_name -> hub.v1.HealthState
+	184, // 12: hub.v1.RootCauseChainNode.last_updated_at:type_name -> google.protobuf.Timestamp
 	26,  // 13: hub.v1.GetRootCauseResponse.root_cause:type_name -> hub.v1.RootCauseChainNode
 	26,  // 14: hub.v1.GetRootCauseResponse.causal_chain:type_name -> hub.v1.RootCauseChainNode
 	30,  // 15: hub.v1.ExtractDSARPlanResponse.locations:type_name -> hub.v1.DSARLocation
 	0,   // 16: hub.v1.VerifyRTBFResponse.status:type_name -> hub.v1.RTBFStatus
-	176, // 17: hub.v1.AnalyzeImpactRequest.contract:type_name -> hub.v1.DataContract
+	188, // 17: hub.v1.AnalyzeImpactRequest.contract:type_name -> hub.v1.DataContract
 	38,  // 18: hub.v1.AnalyzeImpactResponse.impacts:type_name -> hub.v1.LineageImpact
 	1,   // 19: hub.v1.AnalyzeImpactResponse.severity:type_name -> hub.v1.ImpactSeverity
 	65,  // 20: hub.v1.AnalyzeImpactResponse.consumers:type_name -> hub.v1.DownstreamConsumer
 	37,  // 21: hub.v1.AnalyzeImpactResponse.field_impacts:type_name -> hub.v1.FieldImpactDetail
-	177, // 22: hub.v1.IngestEventRequest.type:type_name -> hub.v1.TriggerType
-	163, // 23: hub.v1.IngestEventRequest.metadata:type_name -> hub.v1.IngestEventRequest.MetadataEntry
-	178, // 24: hub.v1.SubscribeRequest.subscriber:type_name -> hub.v1.Subscriber
-	178, // 25: hub.v1.ListSubscriptionsResponse.subscribers:type_name -> hub.v1.Subscriber
+	189, // 22: hub.v1.IngestEventRequest.type:type_name -> hub.v1.TriggerType
+	173, // 23: hub.v1.IngestEventRequest.metadata:type_name -> hub.v1.IngestEventRequest.MetadataEntry
+	190, // 24: hub.v1.SubscribeRequest.subscriber:type_name -> hub.v1.Subscriber
+	190, // 25: hub.v1.ListSubscriptionsResponse.subscribers:type_name -> hub.v1.Subscriber
 	49,  // 26: hub.v1.SendAlertRequest.alert:type_name -> hub.v1.Alert
 	54,  // 27: hub.v1.RecordAuditRunRequest.audit_run:type_name -> hub.v1.AuditRun
 	54,  // 28: hub.v1.ListAuditRunsResponse.audit_runs:type_name -> hub.v1.AuditRun
 	55,  // 29: hub.v1.AuditRun.violations:type_name -> hub.v1.AuditViolation
-	179, // 30: hub.v1.ListProductsResponse.products:type_name -> hub.v1.ProductManifest
-	180, // 31: hub.v1.SyncProductResponse.sync_status:type_name -> hub.v1.SyncStatus
-	176, // 32: hub.v1.RegisterContractRequest.contract:type_name -> hub.v1.DataContract
-	176, // 33: hub.v1.RegisterContractResponse.contract:type_name -> hub.v1.DataContract
-	176, // 34: hub.v1.CheckDownstreamImpactRequest.contract:type_name -> hub.v1.DataContract
+	191, // 30: hub.v1.ListProductsResponse.products:type_name -> hub.v1.ProductManifest
+	192, // 31: hub.v1.SyncProductResponse.sync_status:type_name -> hub.v1.SyncStatus
+	188, // 32: hub.v1.RegisterContractRequest.contract:type_name -> hub.v1.DataContract
+	188, // 33: hub.v1.RegisterContractResponse.contract:type_name -> hub.v1.DataContract
+	188, // 34: hub.v1.CheckDownstreamImpactRequest.contract:type_name -> hub.v1.DataContract
 	1,   // 35: hub.v1.CheckDownstreamImpactResponse.severity:type_name -> hub.v1.ImpactSeverity
 	65,  // 36: hub.v1.CheckDownstreamImpactResponse.consumers:type_name -> hub.v1.DownstreamConsumer
 	64,  // 37: hub.v1.CheckDownstreamImpactResponse.impact_summary:type_name -> hub.v1.ImpactSummary
-	179, // 38: hub.v1.ValidateProductRequest.manifest:type_name -> hub.v1.ProductManifest
-	176, // 39: hub.v1.ValidateProductRequest.contracts:type_name -> hub.v1.DataContract
-	179, // 40: hub.v1.RegisterProductRequest.manifest:type_name -> hub.v1.ProductManifest
-	176, // 41: hub.v1.RegisterProductRequest.contracts:type_name -> hub.v1.DataContract
-	181, // 42: hub.v1.RegisterProductResponse.breaking_changes:type_name -> hub.v1.BreakingChange
-	179, // 43: hub.v1.GetProductResponse.manifest:type_name -> hub.v1.ProductManifest
-	176, // 44: hub.v1.GetProductResponse.contracts:type_name -> hub.v1.DataContract
-	182, // 45: hub.v1.GetProductSchemaResponse.bigquery_config:type_name -> hub.v1.BigQueryConfig
-	176, // 46: hub.v1.GetContractResponse.contract:type_name -> hub.v1.DataContract
-	176, // 47: hub.v1.ListContractsResponse.contracts:type_name -> hub.v1.DataContract
-	183, // 48: hub.v1.RegisterEntityRequest.entity:type_name -> platform.v1.Entity
-	183, // 49: hub.v1.RegisterEntityResponse.entity:type_name -> platform.v1.Entity
-	183, // 50: hub.v1.GetEntityResponse.entity:type_name -> platform.v1.Entity
-	183, // 51: hub.v1.ListEntitiesResponse.entities:type_name -> platform.v1.Entity
+	191, // 38: hub.v1.ValidateProductRequest.manifest:type_name -> hub.v1.ProductManifest
+	188, // 39: hub.v1.ValidateProductRequest.contracts:type_name -> hub.v1.DataContract
+	191, // 40: hub.v1.RegisterProductRequest.manifest:type_name -> hub.v1.ProductManifest
+	188, // 41: hub.v1.RegisterProductRequest.contracts:type_name -> hub.v1.DataContract
+	193, // 42: hub.v1.RegisterProductResponse.breaking_changes:type_name -> hub.v1.BreakingChange
+	191, // 43: hub.v1.GetProductResponse.manifest:type_name -> hub.v1.ProductManifest
+	188, // 44: hub.v1.GetProductResponse.contracts:type_name -> hub.v1.DataContract
+	194, // 45: hub.v1.GetProductSchemaResponse.bigquery_config:type_name -> hub.v1.BigQueryConfig
+	188, // 46: hub.v1.GetContractResponse.contract:type_name -> hub.v1.DataContract
+	188, // 47: hub.v1.ListContractsResponse.contracts:type_name -> hub.v1.DataContract
+	195, // 48: hub.v1.RegisterEntityRequest.entity:type_name -> platform.v1.Entity
+	195, // 49: hub.v1.RegisterEntityResponse.entity:type_name -> platform.v1.Entity
+	195, // 50: hub.v1.GetEntityResponse.entity:type_name -> platform.v1.Entity
+	195, // 51: hub.v1.ListEntitiesResponse.entities:type_name -> platform.v1.Entity
 	1,   // 52: hub.v1.CheckEntityImpactResponse.severity:type_name -> hub.v1.ImpactSeverity
-	184, // 53: hub.v1.RegisterTeamRequest.team:type_name -> platform.v1.Team
-	184, // 54: hub.v1.RegisterTeamResponse.team:type_name -> platform.v1.Team
-	184, // 55: hub.v1.GetTeamResponse.team:type_name -> platform.v1.Team
-	184, // 56: hub.v1.ListTeamsResponse.teams:type_name -> platform.v1.Team
-	164, // 57: hub.v1.GetTaxonomyMappingsResponse.policy_tags:type_name -> hub.v1.GetTaxonomyMappingsResponse.PolicyTagsEntry
-	165, // 58: hub.v1.GetTaxonomyMappingsResponse.masking_rules:type_name -> hub.v1.GetTaxonomyMappingsResponse.MaskingRulesEntry
-	185, // 59: hub.v1.DemandLock.min_sla_tier:type_name -> hub.v1.SLATier
-	186, // 60: hub.v1.DemandLock.expected_lens:type_name -> hub.v1.LensType
-	166, // 61: hub.v1.DemandLock.semantic_fingerprints:type_name -> hub.v1.DemandLock.SemanticFingerprintsEntry
-	172, // 62: hub.v1.DemandLock.created_at:type_name -> google.protobuf.Timestamp
-	187, // 63: hub.v1.RegisterDemandLocksRequest.demands:type_name -> hub.v1.ImportDemand
+	196, // 53: hub.v1.RegisterTeamRequest.team:type_name -> platform.v1.Team
+	196, // 54: hub.v1.RegisterTeamResponse.team:type_name -> platform.v1.Team
+	196, // 55: hub.v1.GetTeamResponse.team:type_name -> platform.v1.Team
+	196, // 56: hub.v1.ListTeamsResponse.teams:type_name -> platform.v1.Team
+	174, // 57: hub.v1.GetTaxonomyMappingsResponse.policy_tags:type_name -> hub.v1.GetTaxonomyMappingsResponse.PolicyTagsEntry
+	175, // 58: hub.v1.GetTaxonomyMappingsResponse.masking_rules:type_name -> hub.v1.GetTaxonomyMappingsResponse.MaskingRulesEntry
+	197, // 59: hub.v1.DemandLock.min_sla_tier:type_name -> hub.v1.SLATier
+	198, // 60: hub.v1.DemandLock.expected_lens:type_name -> hub.v1.LensType
+	176, // 61: hub.v1.DemandLock.semantic_fingerprints:type_name -> hub.v1.DemandLock.SemanticFingerprintsEntry
+	184, // 62: hub.v1.DemandLock.created_at:type_name -> google.protobuf.Timestamp
+	199, // 63: hub.v1.RegisterDemandLocksRequest.demands:type_name -> hub.v1.ImportDemand
 	104, // 64: hub.v1.RegisterDemandLocksResponse.registered_locks:type_name -> hub.v1.DemandLock
 	104, // 65: hub.v1.ListDemandLocksResponse.demand_locks:type_name -> hub.v1.DemandLock
 	5,   // 66: hub.v1.FieldDriftDelta.status:type_name -> hub.v1.FieldDriftStatus
@@ -12499,26 +13670,26 @@ var file_hub_v1_hub_proto_depIdxs = []int32{
 	7,   // 69: hub.v1.LayoutDriftDelta.drift_type:type_name -> hub.v1.LayoutDriftType
 	8,   // 70: hub.v1.LayoutDriftDelta.severity:type_name -> hub.v1.DriftSeverity
 	3,   // 71: hub.v1.AssetDriftReport.layer:type_name -> hub.v1.AssetLayer
-	186, // 72: hub.v1.AssetDriftReport.lens:type_name -> hub.v1.LensType
+	198, // 72: hub.v1.AssetDriftReport.lens:type_name -> hub.v1.LensType
 	4,   // 73: hub.v1.AssetDriftReport.existence:type_name -> hub.v1.AssetExistence
 	2,   // 74: hub.v1.AssetDriftReport.status:type_name -> hub.v1.DriftOverallStatus
 	110, // 75: hub.v1.AssetDriftReport.field_deltas:type_name -> hub.v1.FieldDriftDelta
 	111, // 76: hub.v1.AssetDriftReport.governance_deltas:type_name -> hub.v1.GovernanceDriftDelta
 	112, // 77: hub.v1.AssetDriftReport.layout_deltas:type_name -> hub.v1.LayoutDriftDelta
 	2,   // 78: hub.v1.GetInfrastructureDriftResponse.overall_status:type_name -> hub.v1.DriftOverallStatus
-	172, // 79: hub.v1.GetInfrastructureDriftResponse.inspected_at:type_name -> google.protobuf.Timestamp
+	184, // 79: hub.v1.GetInfrastructureDriftResponse.inspected_at:type_name -> google.protobuf.Timestamp
 	113, // 80: hub.v1.GetInfrastructureDriftResponse.summary:type_name -> hub.v1.DriftSummaryCounts
 	114, // 81: hub.v1.GetInfrastructureDriftResponse.assets:type_name -> hub.v1.AssetDriftReport
 	9,   // 82: hub.v1.SemanticDiffEntry.category:type_name -> hub.v1.DiffCategory
 	10,  // 83: hub.v1.SemanticDiffEntry.change_kind:type_name -> hub.v1.DiffChangeKind
 	11,  // 84: hub.v1.SemanticDiffEntry.subject_kind:type_name -> hub.v1.DiffSubjectKind
-	167, // 85: hub.v1.SemanticDiffEntry.metadata:type_name -> hub.v1.SemanticDiffEntry.MetadataEntry
+	177, // 85: hub.v1.SemanticDiffEntry.metadata:type_name -> hub.v1.SemanticDiffEntry.MetadataEntry
 	12,  // 86: hub.v1.DiffContractsResponse.overall_compatibility:type_name -> hub.v1.OverallCompatibility
 	117, // 87: hub.v1.DiffContractsResponse.summary:type_name -> hub.v1.SemanticDiffSummary
 	116, // 88: hub.v1.DiffContractsResponse.entries:type_name -> hub.v1.SemanticDiffEntry
-	176, // 89: hub.v1.DiffContractsResponse.base_contract:type_name -> hub.v1.DataContract
-	176, // 90: hub.v1.DiffContractsResponse.target_contract:type_name -> hub.v1.DataContract
-	172, // 91: hub.v1.DiffContractsResponse.computed_at:type_name -> google.protobuf.Timestamp
+	188, // 89: hub.v1.DiffContractsResponse.base_contract:type_name -> hub.v1.DataContract
+	188, // 90: hub.v1.DiffContractsResponse.target_contract:type_name -> hub.v1.DataContract
+	184, // 91: hub.v1.DiffContractsResponse.computed_at:type_name -> google.protobuf.Timestamp
 	12,  // 92: hub.v1.LinkedContractDiff.overall_compatibility:type_name -> hub.v1.OverallCompatibility
 	117, // 93: hub.v1.LinkedContractDiff.summary:type_name -> hub.v1.SemanticDiffSummary
 	116, // 94: hub.v1.LinkedContractDiff.entries:type_name -> hub.v1.SemanticDiffEntry
@@ -12526,18 +13697,18 @@ var file_hub_v1_hub_proto_depIdxs = []int32{
 	117, // 96: hub.v1.DiffProductManifestsResponse.summary:type_name -> hub.v1.SemanticDiffSummary
 	116, // 97: hub.v1.DiffProductManifestsResponse.entries:type_name -> hub.v1.SemanticDiffEntry
 	120, // 98: hub.v1.DiffProductManifestsResponse.linked_contract_diffs:type_name -> hub.v1.LinkedContractDiff
-	179, // 99: hub.v1.DiffProductManifestsResponse.base_manifest:type_name -> hub.v1.ProductManifest
-	179, // 100: hub.v1.DiffProductManifestsResponse.target_manifest:type_name -> hub.v1.ProductManifest
-	172, // 101: hub.v1.DiffProductManifestsResponse.computed_at:type_name -> google.protobuf.Timestamp
-	188, // 102: hub.v1.GetTrustScorecardResponse.scorecard:type_name -> hub.v1.TrustScorecard
-	188, // 103: hub.v1.ListTrustScorecardsResponse.scorecards:type_name -> hub.v1.TrustScorecard
-	168, // 104: hub.v1.ListTrustScorecardsResponse.scorecards_by_urn:type_name -> hub.v1.ListTrustScorecardsResponse.ScorecardsByUrnEntry
-	172, // 105: hub.v1.LineageEdgeDTO.first_seen_at:type_name -> google.protobuf.Timestamp
-	172, // 106: hub.v1.LineageEdgeDTO.last_observed_at:type_name -> google.protobuf.Timestamp
-	169, // 107: hub.v1.LineageEdgeDTO.metadata:type_name -> hub.v1.LineageEdgeDTO.MetadataEntry
-	170, // 108: hub.v1.LineageFieldEdgeDTO.metadata:type_name -> hub.v1.LineageFieldEdgeDTO.MetadataEntry
-	172, // 109: hub.v1.LineageSubmissionChunk.event_time:type_name -> google.protobuf.Timestamp
-	172, // 110: hub.v1.LineageSubmissionEvent.event_time:type_name -> google.protobuf.Timestamp
+	191, // 99: hub.v1.DiffProductManifestsResponse.base_manifest:type_name -> hub.v1.ProductManifest
+	191, // 100: hub.v1.DiffProductManifestsResponse.target_manifest:type_name -> hub.v1.ProductManifest
+	184, // 101: hub.v1.DiffProductManifestsResponse.computed_at:type_name -> google.protobuf.Timestamp
+	200, // 102: hub.v1.GetTrustScorecardResponse.scorecard:type_name -> hub.v1.TrustScorecard
+	200, // 103: hub.v1.ListTrustScorecardsResponse.scorecards:type_name -> hub.v1.TrustScorecard
+	178, // 104: hub.v1.ListTrustScorecardsResponse.scorecards_by_urn:type_name -> hub.v1.ListTrustScorecardsResponse.ScorecardsByUrnEntry
+	184, // 105: hub.v1.LineageEdgeDTO.first_seen_at:type_name -> google.protobuf.Timestamp
+	184, // 106: hub.v1.LineageEdgeDTO.last_observed_at:type_name -> google.protobuf.Timestamp
+	179, // 107: hub.v1.LineageEdgeDTO.metadata:type_name -> hub.v1.LineageEdgeDTO.MetadataEntry
+	180, // 108: hub.v1.LineageFieldEdgeDTO.metadata:type_name -> hub.v1.LineageFieldEdgeDTO.MetadataEntry
+	184, // 109: hub.v1.LineageSubmissionChunk.event_time:type_name -> google.protobuf.Timestamp
+	184, // 110: hub.v1.LineageSubmissionEvent.event_time:type_name -> google.protobuf.Timestamp
 	13,  // 111: hub.v1.GetLineageGraphRequest.view:type_name -> hub.v1.LineageView
 	14,  // 112: hub.v1.GetLineageGraphRequest.direction:type_name -> hub.v1.LineageDirection
 	13,  // 113: hub.v1.GetLineageGraphResponse.view:type_name -> hub.v1.LineageView
@@ -12546,169 +13717,198 @@ var file_hub_v1_hub_proto_depIdxs = []int32{
 	130, // 116: hub.v1.GetLineageGraphResponse.product_metrics:type_name -> hub.v1.ProductTopologyMetrics
 	128, // 117: hub.v1.IngestLineageManifestRequest.edges:type_name -> hub.v1.LineageEdgeDTO
 	129, // 118: hub.v1.IngestLineageManifestRequest.field_edges:type_name -> hub.v1.LineageFieldEdgeDTO
-	172, // 119: hub.v1.ReplayLineageSubmissionsRequest.since:type_name -> google.protobuf.Timestamp
-	172, // 120: hub.v1.ReplayLineageSubmissionsRequest.until:type_name -> google.protobuf.Timestamp
-	189, // 121: hub.v1.EffectiveAssetState.declared:type_name -> hub.v1.NodeState
-	185, // 122: hub.v1.EffectiveAssetState.declared_tier:type_name -> hub.v1.SLATier
-	185, // 123: hub.v1.EffectiveAssetState.implied_tier:type_name -> hub.v1.SLATier
-	190, // 124: hub.v1.EffectiveAssetState.pii_posture:type_name -> hub.v1.PIIPosture
-	191, // 125: hub.v1.EffectiveAssetState.effective_sensitivity:type_name -> hub.v1.SensitivityLevel
-	192, // 126: hub.v1.EffectiveAssetState.detection_mode:type_name -> hub.v1.DetectionMode
-	193, // 127: hub.v1.EffectiveAssetState.source_origin:type_name -> hub.v1.SourceOrigin
-	194, // 128: hub.v1.EffectiveAssetState.reachability_status:type_name -> hub.v1.ReachabilityStatus
-	195, // 129: hub.v1.EffectiveAssetState.sla_gaps:type_name -> hub.v1.SLAGap
-	196, // 130: hub.v1.EffectiveAssetState.downstream_drivers:type_name -> hub.v1.ConsumerDriver
-	197, // 131: hub.v1.EffectiveAssetState.exemptions:type_name -> hub.v1.AssetExemption
-	197, // 132: hub.v1.EffectiveAssetState.expired_exemptions:type_name -> hub.v1.AssetExemption
-	185, // 133: hub.v1.SetAssetStateRequest.tier:type_name -> hub.v1.SLATier
-	190, // 134: hub.v1.SetAssetStateRequest.pii_posture:type_name -> hub.v1.PIIPosture
-	192, // 135: hub.v1.SetAssetStateRequest.detection_mode:type_name -> hub.v1.DetectionMode
-	193, // 136: hub.v1.SetAssetStateRequest.source_origin:type_name -> hub.v1.SourceOrigin
-	197, // 137: hub.v1.SetAssetStateRequest.add_exemptions:type_name -> hub.v1.AssetExemption
+	184, // 119: hub.v1.ReplayLineageSubmissionsRequest.since:type_name -> google.protobuf.Timestamp
+	184, // 120: hub.v1.ReplayLineageSubmissionsRequest.until:type_name -> google.protobuf.Timestamp
+	201, // 121: hub.v1.EffectiveAssetState.declared:type_name -> hub.v1.NodeState
+	197, // 122: hub.v1.EffectiveAssetState.declared_tier:type_name -> hub.v1.SLATier
+	197, // 123: hub.v1.EffectiveAssetState.implied_tier:type_name -> hub.v1.SLATier
+	202, // 124: hub.v1.EffectiveAssetState.pii_posture:type_name -> hub.v1.PIIPosture
+	203, // 125: hub.v1.EffectiveAssetState.effective_sensitivity:type_name -> hub.v1.SensitivityLevel
+	204, // 126: hub.v1.EffectiveAssetState.detection_mode:type_name -> hub.v1.DetectionMode
+	205, // 127: hub.v1.EffectiveAssetState.source_origin:type_name -> hub.v1.SourceOrigin
+	206, // 128: hub.v1.EffectiveAssetState.reachability_status:type_name -> hub.v1.ReachabilityStatus
+	207, // 129: hub.v1.EffectiveAssetState.sla_gaps:type_name -> hub.v1.SLAGap
+	208, // 130: hub.v1.EffectiveAssetState.downstream_drivers:type_name -> hub.v1.ConsumerDriver
+	209, // 131: hub.v1.EffectiveAssetState.exemptions:type_name -> hub.v1.AssetExemption
+	209, // 132: hub.v1.EffectiveAssetState.expired_exemptions:type_name -> hub.v1.AssetExemption
+	197, // 133: hub.v1.SetAssetStateRequest.tier:type_name -> hub.v1.SLATier
+	202, // 134: hub.v1.SetAssetStateRequest.pii_posture:type_name -> hub.v1.PIIPosture
+	204, // 135: hub.v1.SetAssetStateRequest.detection_mode:type_name -> hub.v1.DetectionMode
+	205, // 136: hub.v1.SetAssetStateRequest.source_origin:type_name -> hub.v1.SourceOrigin
+	209, // 137: hub.v1.SetAssetStateRequest.add_exemptions:type_name -> hub.v1.AssetExemption
 	139, // 138: hub.v1.SetAssetStateResponse.state:type_name -> hub.v1.EffectiveAssetState
 	139, // 139: hub.v1.GetEffectiveAssetStateResponse.state:type_name -> hub.v1.EffectiveAssetState
-	185, // 140: hub.v1.ListSLAGapsRequest.tier_filter:type_name -> hub.v1.SLATier
-	195, // 141: hub.v1.ListSLAGapsResponse.gaps:type_name -> hub.v1.SLAGap
+	197, // 140: hub.v1.ListSLAGapsRequest.tier_filter:type_name -> hub.v1.SLATier
+	207, // 141: hub.v1.ListSLAGapsResponse.gaps:type_name -> hub.v1.SLAGap
 	139, // 142: hub.v1.ListSLAGapsResponse.assets:type_name -> hub.v1.EffectiveAssetState
 	15,  // 143: hub.v1.AuditLineageReachabilityRequest.min_confidence:type_name -> hub.v1.EdgeConfidenceFilter
-	198, // 144: hub.v1.AuditLineageReachabilityResponse.leaf_reports:type_name -> hub.v1.ReachabilityReport
-	199, // 145: hub.v1.AuditLineageReachabilityResponse.broken_chains:type_name -> hub.v1.BrokenChainReport
-	200, // 146: hub.v1.GetTopologySignalsResponse.signals:type_name -> hub.v1.TopologySignals
-	201, // 147: hub.v1.GetAssetTrafficLightResponse.traffic_light:type_name -> hub.v1.TrafficLight
-	173, // 148: hub.v1.ListAssetIncidentsRequest.status:type_name -> hub.v1.IncidentStatus
-	174, // 149: hub.v1.ListAssetIncidentsRequest.backlink_status:type_name -> hub.v1.BacklinkStatus
-	202, // 150: hub.v1.ListAssetIncidentsResponse.incidents:type_name -> hub.v1.AssetIncident
-	202, // 151: hub.v1.GetAssetIncidentResponse.incident:type_name -> hub.v1.AssetIncident
-	202, // 152: hub.v1.AcknowledgeIncidentResponse.incident:type_name -> hub.v1.AssetIncident
-	203, // 153: hub.v1.CloseIncidentRequest.resolution_type:type_name -> hub.v1.ResolutionType
-	202, // 154: hub.v1.CloseIncidentResponse.incident:type_name -> hub.v1.AssetIncident
-	171, // 155: hub.v1.CloseIncidentResponse.aggregate_state:type_name -> hub.v1.HealthState
-	188, // 156: hub.v1.ListTrustScorecardsResponse.ScorecardsByUrnEntry.value:type_name -> hub.v1.TrustScorecard
-	66,  // 157: hub.v1.HubService.ValidateProduct:input_type -> hub.v1.ValidateProductRequest
-	68,  // 158: hub.v1.HubService.RegisterProduct:input_type -> hub.v1.RegisterProductRequest
-	70,  // 159: hub.v1.HubService.GetProduct:input_type -> hub.v1.GetProductRequest
-	72,  // 160: hub.v1.HubService.GetProductSchema:input_type -> hub.v1.GetProductSchemaRequest
-	74,  // 161: hub.v1.HubService.GetContract:input_type -> hub.v1.GetContractRequest
-	76,  // 162: hub.v1.HubService.ListContracts:input_type -> hub.v1.ListContractsRequest
-	78,  // 163: hub.v1.HubService.Ping:input_type -> hub.v1.PingRequest
-	80,  // 164: hub.v1.HubService.ValidateSchema:input_type -> hub.v1.ValidateSchemaRequest
-	82,  // 165: hub.v1.HubService.DeleteProduct:input_type -> hub.v1.DeleteProductRequest
-	62,  // 166: hub.v1.HubService.CheckDownstreamImpact:input_type -> hub.v1.CheckDownstreamImpactRequest
-	84,  // 167: hub.v1.HubService.RegisterEntity:input_type -> hub.v1.RegisterEntityRequest
-	86,  // 168: hub.v1.HubService.GetEntity:input_type -> hub.v1.GetEntityRequest
-	88,  // 169: hub.v1.HubService.ListEntities:input_type -> hub.v1.ListEntitiesRequest
-	90,  // 170: hub.v1.HubService.CheckEntityImpact:input_type -> hub.v1.CheckEntityImpactRequest
-	92,  // 171: hub.v1.HubService.DeleteEntity:input_type -> hub.v1.DeleteEntityRequest
-	94,  // 172: hub.v1.HubService.RegisterTeam:input_type -> hub.v1.RegisterTeamRequest
-	96,  // 173: hub.v1.HubService.GetTeam:input_type -> hub.v1.GetTeamRequest
-	98,  // 174: hub.v1.HubService.ListTeams:input_type -> hub.v1.ListTeamsRequest
-	100, // 175: hub.v1.HubService.DeleteTeam:input_type -> hub.v1.DeleteTeamRequest
-	60,  // 176: hub.v1.HubService.RegisterContract:input_type -> hub.v1.RegisterContractRequest
-	56,  // 177: hub.v1.HubService.ListProducts:input_type -> hub.v1.ListProductsRequest
-	58,  // 178: hub.v1.HubService.SyncProduct:input_type -> hub.v1.SyncProductRequest
-	50,  // 179: hub.v1.HubService.RecordAuditRun:input_type -> hub.v1.RecordAuditRunRequest
-	52,  // 180: hub.v1.HubService.ListAuditRuns:input_type -> hub.v1.ListAuditRunsRequest
-	47,  // 181: hub.v1.HubService.SendAlert:input_type -> hub.v1.SendAlertRequest
-	35,  // 182: hub.v1.HubService.AnalyzeImpact:input_type -> hub.v1.AnalyzeImpactRequest
-	41,  // 183: hub.v1.HubService.Subscribe:input_type -> hub.v1.SubscribeRequest
-	43,  // 184: hub.v1.HubService.Unsubscribe:input_type -> hub.v1.UnsubscribeRequest
-	45,  // 185: hub.v1.HubService.ListSubscriptions:input_type -> hub.v1.ListSubscriptionsRequest
-	39,  // 186: hub.v1.HubService.IngestEvent:input_type -> hub.v1.IngestEventRequest
-	28,  // 187: hub.v1.HubService.ExtractDSARPlan:input_type -> hub.v1.ExtractDSARPlanRequest
-	31,  // 188: hub.v1.HubService.PackageDSAR:input_type -> hub.v1.PackageDSARRequest
-	33,  // 189: hub.v1.HubService.VerifyRTBF:input_type -> hub.v1.VerifyRTBFRequest
-	16,  // 190: hub.v1.HubService.ReportAnomaly:input_type -> hub.v1.ReportAnomalyRequest
-	18,  // 191: hub.v1.HubService.GetHealth:input_type -> hub.v1.GetHealthRequest
-	20,  // 192: hub.v1.HubService.GetHealthHistory:input_type -> hub.v1.GetHealthHistoryRequest
-	22,  // 193: hub.v1.HubService.GetBlastRadius:input_type -> hub.v1.GetBlastRadiusRequest
-	25,  // 194: hub.v1.HubService.GetRootCause:input_type -> hub.v1.GetRootCauseRequest
-	102, // 195: hub.v1.HubService.GetTaxonomyMappings:input_type -> hub.v1.GetTaxonomyMappingsRequest
-	105, // 196: hub.v1.HubService.RegisterDemandLocks:input_type -> hub.v1.RegisterDemandLocksRequest
-	107, // 197: hub.v1.HubService.ListDemandLocks:input_type -> hub.v1.ListDemandLocksRequest
-	109, // 198: hub.v1.HubService.GetInfrastructureDrift:input_type -> hub.v1.GetInfrastructureDriftRequest
-	118, // 199: hub.v1.HubService.DiffContracts:input_type -> hub.v1.DiffContractsRequest
-	121, // 200: hub.v1.HubService.DiffProductManifests:input_type -> hub.v1.DiffProductManifestsRequest
-	123, // 201: hub.v1.HubService.GetTrustScorecard:input_type -> hub.v1.GetTrustScorecardRequest
-	125, // 202: hub.v1.HubService.ListTrustScorecards:input_type -> hub.v1.ListTrustScorecardsRequest
-	133, // 203: hub.v1.HubService.GetLineageGraph:input_type -> hub.v1.GetLineageGraphRequest
-	135, // 204: hub.v1.HubService.IngestLineageManifest:input_type -> hub.v1.IngestLineageManifestRequest
-	137, // 205: hub.v1.HubService.ReplayLineageSubmissions:input_type -> hub.v1.ReplayLineageSubmissionsRequest
-	140, // 206: hub.v1.HubService.SetAssetState:input_type -> hub.v1.SetAssetStateRequest
-	142, // 207: hub.v1.HubService.GetEffectiveAssetState:input_type -> hub.v1.GetEffectiveAssetStateRequest
-	144, // 208: hub.v1.HubService.DeleteAssetState:input_type -> hub.v1.DeleteAssetStateRequest
-	146, // 209: hub.v1.HubService.ListSLAGaps:input_type -> hub.v1.ListSLAGapsRequest
-	148, // 210: hub.v1.HubService.AuditLineageReachability:input_type -> hub.v1.AuditLineageReachabilityRequest
-	150, // 211: hub.v1.HubService.GetTopologySignals:input_type -> hub.v1.GetTopologySignalsRequest
-	152, // 212: hub.v1.HubService.GetAssetTrafficLight:input_type -> hub.v1.GetAssetTrafficLightRequest
-	154, // 213: hub.v1.HubService.ListAssetIncidents:input_type -> hub.v1.ListAssetIncidentsRequest
-	156, // 214: hub.v1.HubService.GetAssetIncident:input_type -> hub.v1.GetAssetIncidentRequest
-	158, // 215: hub.v1.HubService.AcknowledgeIncident:input_type -> hub.v1.AcknowledgeIncidentRequest
-	160, // 216: hub.v1.HubService.CloseIncident:input_type -> hub.v1.CloseIncidentRequest
-	67,  // 217: hub.v1.HubService.ValidateProduct:output_type -> hub.v1.ValidateProductResponse
-	69,  // 218: hub.v1.HubService.RegisterProduct:output_type -> hub.v1.RegisterProductResponse
-	71,  // 219: hub.v1.HubService.GetProduct:output_type -> hub.v1.GetProductResponse
-	73,  // 220: hub.v1.HubService.GetProductSchema:output_type -> hub.v1.GetProductSchemaResponse
-	75,  // 221: hub.v1.HubService.GetContract:output_type -> hub.v1.GetContractResponse
-	77,  // 222: hub.v1.HubService.ListContracts:output_type -> hub.v1.ListContractsResponse
-	79,  // 223: hub.v1.HubService.Ping:output_type -> hub.v1.PingResponse
-	81,  // 224: hub.v1.HubService.ValidateSchema:output_type -> hub.v1.ValidateSchemaResponse
-	83,  // 225: hub.v1.HubService.DeleteProduct:output_type -> hub.v1.DeleteProductResponse
-	63,  // 226: hub.v1.HubService.CheckDownstreamImpact:output_type -> hub.v1.CheckDownstreamImpactResponse
-	85,  // 227: hub.v1.HubService.RegisterEntity:output_type -> hub.v1.RegisterEntityResponse
-	87,  // 228: hub.v1.HubService.GetEntity:output_type -> hub.v1.GetEntityResponse
-	89,  // 229: hub.v1.HubService.ListEntities:output_type -> hub.v1.ListEntitiesResponse
-	91,  // 230: hub.v1.HubService.CheckEntityImpact:output_type -> hub.v1.CheckEntityImpactResponse
-	93,  // 231: hub.v1.HubService.DeleteEntity:output_type -> hub.v1.DeleteEntityResponse
-	95,  // 232: hub.v1.HubService.RegisterTeam:output_type -> hub.v1.RegisterTeamResponse
-	97,  // 233: hub.v1.HubService.GetTeam:output_type -> hub.v1.GetTeamResponse
-	99,  // 234: hub.v1.HubService.ListTeams:output_type -> hub.v1.ListTeamsResponse
-	101, // 235: hub.v1.HubService.DeleteTeam:output_type -> hub.v1.DeleteTeamResponse
-	61,  // 236: hub.v1.HubService.RegisterContract:output_type -> hub.v1.RegisterContractResponse
-	57,  // 237: hub.v1.HubService.ListProducts:output_type -> hub.v1.ListProductsResponse
-	59,  // 238: hub.v1.HubService.SyncProduct:output_type -> hub.v1.SyncProductResponse
-	51,  // 239: hub.v1.HubService.RecordAuditRun:output_type -> hub.v1.RecordAuditRunResponse
-	53,  // 240: hub.v1.HubService.ListAuditRuns:output_type -> hub.v1.ListAuditRunsResponse
-	48,  // 241: hub.v1.HubService.SendAlert:output_type -> hub.v1.SendAlertResponse
-	36,  // 242: hub.v1.HubService.AnalyzeImpact:output_type -> hub.v1.AnalyzeImpactResponse
-	42,  // 243: hub.v1.HubService.Subscribe:output_type -> hub.v1.SubscribeResponse
-	44,  // 244: hub.v1.HubService.Unsubscribe:output_type -> hub.v1.UnsubscribeResponse
-	46,  // 245: hub.v1.HubService.ListSubscriptions:output_type -> hub.v1.ListSubscriptionsResponse
-	40,  // 246: hub.v1.HubService.IngestEvent:output_type -> hub.v1.IngestEventResponse
-	29,  // 247: hub.v1.HubService.ExtractDSARPlan:output_type -> hub.v1.ExtractDSARPlanResponse
-	32,  // 248: hub.v1.HubService.PackageDSAR:output_type -> hub.v1.PackageDSARResponse
-	34,  // 249: hub.v1.HubService.VerifyRTBF:output_type -> hub.v1.VerifyRTBFResponse
-	17,  // 250: hub.v1.HubService.ReportAnomaly:output_type -> hub.v1.ReportAnomalyResponse
-	19,  // 251: hub.v1.HubService.GetHealth:output_type -> hub.v1.GetHealthResponse
-	21,  // 252: hub.v1.HubService.GetHealthHistory:output_type -> hub.v1.GetHealthHistoryResponse
-	24,  // 253: hub.v1.HubService.GetBlastRadius:output_type -> hub.v1.GetBlastRadiusResponse
-	27,  // 254: hub.v1.HubService.GetRootCause:output_type -> hub.v1.GetRootCauseResponse
-	103, // 255: hub.v1.HubService.GetTaxonomyMappings:output_type -> hub.v1.GetTaxonomyMappingsResponse
-	106, // 256: hub.v1.HubService.RegisterDemandLocks:output_type -> hub.v1.RegisterDemandLocksResponse
-	108, // 257: hub.v1.HubService.ListDemandLocks:output_type -> hub.v1.ListDemandLocksResponse
-	115, // 258: hub.v1.HubService.GetInfrastructureDrift:output_type -> hub.v1.GetInfrastructureDriftResponse
-	119, // 259: hub.v1.HubService.DiffContracts:output_type -> hub.v1.DiffContractsResponse
-	122, // 260: hub.v1.HubService.DiffProductManifests:output_type -> hub.v1.DiffProductManifestsResponse
-	124, // 261: hub.v1.HubService.GetTrustScorecard:output_type -> hub.v1.GetTrustScorecardResponse
-	126, // 262: hub.v1.HubService.ListTrustScorecards:output_type -> hub.v1.ListTrustScorecardsResponse
-	134, // 263: hub.v1.HubService.GetLineageGraph:output_type -> hub.v1.GetLineageGraphResponse
-	136, // 264: hub.v1.HubService.IngestLineageManifest:output_type -> hub.v1.IngestLineageManifestResponse
-	138, // 265: hub.v1.HubService.ReplayLineageSubmissions:output_type -> hub.v1.ReplayLineageSubmissionsResponse
-	141, // 266: hub.v1.HubService.SetAssetState:output_type -> hub.v1.SetAssetStateResponse
-	143, // 267: hub.v1.HubService.GetEffectiveAssetState:output_type -> hub.v1.GetEffectiveAssetStateResponse
-	145, // 268: hub.v1.HubService.DeleteAssetState:output_type -> hub.v1.DeleteAssetStateResponse
-	147, // 269: hub.v1.HubService.ListSLAGaps:output_type -> hub.v1.ListSLAGapsResponse
-	149, // 270: hub.v1.HubService.AuditLineageReachability:output_type -> hub.v1.AuditLineageReachabilityResponse
-	151, // 271: hub.v1.HubService.GetTopologySignals:output_type -> hub.v1.GetTopologySignalsResponse
-	153, // 272: hub.v1.HubService.GetAssetTrafficLight:output_type -> hub.v1.GetAssetTrafficLightResponse
-	155, // 273: hub.v1.HubService.ListAssetIncidents:output_type -> hub.v1.ListAssetIncidentsResponse
-	157, // 274: hub.v1.HubService.GetAssetIncident:output_type -> hub.v1.GetAssetIncidentResponse
-	159, // 275: hub.v1.HubService.AcknowledgeIncident:output_type -> hub.v1.AcknowledgeIncidentResponse
-	161, // 276: hub.v1.HubService.CloseIncident:output_type -> hub.v1.CloseIncidentResponse
-	217, // [217:277] is the sub-list for method output_type
-	157, // [157:217] is the sub-list for method input_type
-	157, // [157:157] is the sub-list for extension type_name
-	157, // [157:157] is the sub-list for extension extendee
-	0,   // [0:157] is the sub-list for field type_name
+	210, // 144: hub.v1.AuditLineageReachabilityResponse.leaf_reports:type_name -> hub.v1.ReachabilityReport
+	211, // 145: hub.v1.AuditLineageReachabilityResponse.broken_chains:type_name -> hub.v1.BrokenChainReport
+	212, // 146: hub.v1.GetTopologySignalsResponse.signals:type_name -> hub.v1.TopologySignals
+	213, // 147: hub.v1.GetAssetTrafficLightResponse.traffic_light:type_name -> hub.v1.TrafficLight
+	185, // 148: hub.v1.ListAssetIncidentsRequest.status:type_name -> hub.v1.IncidentStatus
+	186, // 149: hub.v1.ListAssetIncidentsRequest.backlink_status:type_name -> hub.v1.BacklinkStatus
+	214, // 150: hub.v1.ListAssetIncidentsResponse.incidents:type_name -> hub.v1.AssetIncident
+	214, // 151: hub.v1.GetAssetIncidentResponse.incident:type_name -> hub.v1.AssetIncident
+	214, // 152: hub.v1.AcknowledgeIncidentResponse.incident:type_name -> hub.v1.AssetIncident
+	215, // 153: hub.v1.CloseIncidentRequest.resolution_type:type_name -> hub.v1.ResolutionType
+	214, // 154: hub.v1.CloseIncidentResponse.incident:type_name -> hub.v1.AssetIncident
+	183, // 155: hub.v1.CloseIncidentResponse.aggregate_state:type_name -> hub.v1.HealthState
+	184, // 156: hub.v1.MonitoringGuardrailOverride.updated_at:type_name -> google.protobuf.Timestamp
+	185, // 157: hub.v1.OpenIncidentSummary.status:type_name -> hub.v1.IncidentStatus
+	183, // 158: hub.v1.OpenIncidentSummary.health_state:type_name -> hub.v1.HealthState
+	184, // 159: hub.v1.OpenIncidentSummary.started_at:type_name -> google.protobuf.Timestamp
+	184, // 160: hub.v1.OpenIncidentSummary.last_seen_at:type_name -> google.protobuf.Timestamp
+	181, // 161: hub.v1.OpenIncidentSummary.metadata:type_name -> hub.v1.OpenIncidentSummary.MetadataEntry
+	216, // 162: hub.v1.MonitoringTarget.monitoring:type_name -> hub.v1.OutputMonitoringConfig
+	197, // 163: hub.v1.MonitoringTarget.effective_tier:type_name -> hub.v1.SLATier
+	182, // 164: hub.v1.MonitoringTarget.column_types:type_name -> hub.v1.MonitoringTarget.ColumnTypesEntry
+	163, // 165: hub.v1.MonitoringTarget.guardrail_overrides:type_name -> hub.v1.MonitoringGuardrailOverride
+	166, // 166: hub.v1.ListMonitoringTargetsResponse.targets:type_name -> hub.v1.MonitoringTarget
+	164, // 167: hub.v1.ListMonitoringTargetsResponse.lineage_edges:type_name -> hub.v1.LineageEdgeSummary
+	165, // 168: hub.v1.ListMonitoringTargetsResponse.degraded_ancestors:type_name -> hub.v1.OpenIncidentSummary
+	217, // 169: hub.v1.SubmitAnomalyFeedbackRequest.classification:type_name -> hub.v1.AnomalyClassification
+	218, // 170: hub.v1.SubmitAnomalyFeedbackRequest.root_cause_category:type_name -> hub.v1.AnomalyRootCauseCategory
+	184, // 171: hub.v1.SubmitAnomalyFeedbackRequest.window_start:type_name -> google.protobuf.Timestamp
+	184, // 172: hub.v1.SubmitAnomalyFeedbackRequest.window_end:type_name -> google.protobuf.Timestamp
+	219, // 173: hub.v1.SubmitAnomalyFeedbackResponse.feedback:type_name -> hub.v1.AnomalyFeedback
+	214, // 174: hub.v1.SubmitAnomalyFeedbackResponse.incident:type_name -> hub.v1.AssetIncident
+	213, // 175: hub.v1.SubmitAnomalyFeedbackResponse.traffic_light:type_name -> hub.v1.TrafficLight
+	163, // 176: hub.v1.SubmitAnomalyFeedbackResponse.guardrail_override:type_name -> hub.v1.MonitoringGuardrailOverride
+	217, // 177: hub.v1.ListAnomalyFeedbackRequest.classification:type_name -> hub.v1.AnomalyClassification
+	219, // 178: hub.v1.ListAnomalyFeedbackResponse.feedback:type_name -> hub.v1.AnomalyFeedback
+	200, // 179: hub.v1.ListTrustScorecardsResponse.ScorecardsByUrnEntry.value:type_name -> hub.v1.TrustScorecard
+	66,  // 180: hub.v1.HubService.ValidateProduct:input_type -> hub.v1.ValidateProductRequest
+	68,  // 181: hub.v1.HubService.RegisterProduct:input_type -> hub.v1.RegisterProductRequest
+	70,  // 182: hub.v1.HubService.GetProduct:input_type -> hub.v1.GetProductRequest
+	72,  // 183: hub.v1.HubService.GetProductSchema:input_type -> hub.v1.GetProductSchemaRequest
+	74,  // 184: hub.v1.HubService.GetContract:input_type -> hub.v1.GetContractRequest
+	76,  // 185: hub.v1.HubService.ListContracts:input_type -> hub.v1.ListContractsRequest
+	78,  // 186: hub.v1.HubService.Ping:input_type -> hub.v1.PingRequest
+	80,  // 187: hub.v1.HubService.ValidateSchema:input_type -> hub.v1.ValidateSchemaRequest
+	82,  // 188: hub.v1.HubService.DeleteProduct:input_type -> hub.v1.DeleteProductRequest
+	62,  // 189: hub.v1.HubService.CheckDownstreamImpact:input_type -> hub.v1.CheckDownstreamImpactRequest
+	84,  // 190: hub.v1.HubService.RegisterEntity:input_type -> hub.v1.RegisterEntityRequest
+	86,  // 191: hub.v1.HubService.GetEntity:input_type -> hub.v1.GetEntityRequest
+	88,  // 192: hub.v1.HubService.ListEntities:input_type -> hub.v1.ListEntitiesRequest
+	90,  // 193: hub.v1.HubService.CheckEntityImpact:input_type -> hub.v1.CheckEntityImpactRequest
+	92,  // 194: hub.v1.HubService.DeleteEntity:input_type -> hub.v1.DeleteEntityRequest
+	94,  // 195: hub.v1.HubService.RegisterTeam:input_type -> hub.v1.RegisterTeamRequest
+	96,  // 196: hub.v1.HubService.GetTeam:input_type -> hub.v1.GetTeamRequest
+	98,  // 197: hub.v1.HubService.ListTeams:input_type -> hub.v1.ListTeamsRequest
+	100, // 198: hub.v1.HubService.DeleteTeam:input_type -> hub.v1.DeleteTeamRequest
+	60,  // 199: hub.v1.HubService.RegisterContract:input_type -> hub.v1.RegisterContractRequest
+	56,  // 200: hub.v1.HubService.ListProducts:input_type -> hub.v1.ListProductsRequest
+	58,  // 201: hub.v1.HubService.SyncProduct:input_type -> hub.v1.SyncProductRequest
+	50,  // 202: hub.v1.HubService.RecordAuditRun:input_type -> hub.v1.RecordAuditRunRequest
+	52,  // 203: hub.v1.HubService.ListAuditRuns:input_type -> hub.v1.ListAuditRunsRequest
+	47,  // 204: hub.v1.HubService.SendAlert:input_type -> hub.v1.SendAlertRequest
+	35,  // 205: hub.v1.HubService.AnalyzeImpact:input_type -> hub.v1.AnalyzeImpactRequest
+	41,  // 206: hub.v1.HubService.Subscribe:input_type -> hub.v1.SubscribeRequest
+	43,  // 207: hub.v1.HubService.Unsubscribe:input_type -> hub.v1.UnsubscribeRequest
+	45,  // 208: hub.v1.HubService.ListSubscriptions:input_type -> hub.v1.ListSubscriptionsRequest
+	39,  // 209: hub.v1.HubService.IngestEvent:input_type -> hub.v1.IngestEventRequest
+	28,  // 210: hub.v1.HubService.ExtractDSARPlan:input_type -> hub.v1.ExtractDSARPlanRequest
+	31,  // 211: hub.v1.HubService.PackageDSAR:input_type -> hub.v1.PackageDSARRequest
+	33,  // 212: hub.v1.HubService.VerifyRTBF:input_type -> hub.v1.VerifyRTBFRequest
+	16,  // 213: hub.v1.HubService.ReportAnomaly:input_type -> hub.v1.ReportAnomalyRequest
+	18,  // 214: hub.v1.HubService.GetHealth:input_type -> hub.v1.GetHealthRequest
+	20,  // 215: hub.v1.HubService.GetHealthHistory:input_type -> hub.v1.GetHealthHistoryRequest
+	22,  // 216: hub.v1.HubService.GetBlastRadius:input_type -> hub.v1.GetBlastRadiusRequest
+	25,  // 217: hub.v1.HubService.GetRootCause:input_type -> hub.v1.GetRootCauseRequest
+	102, // 218: hub.v1.HubService.GetTaxonomyMappings:input_type -> hub.v1.GetTaxonomyMappingsRequest
+	105, // 219: hub.v1.HubService.RegisterDemandLocks:input_type -> hub.v1.RegisterDemandLocksRequest
+	107, // 220: hub.v1.HubService.ListDemandLocks:input_type -> hub.v1.ListDemandLocksRequest
+	109, // 221: hub.v1.HubService.GetInfrastructureDrift:input_type -> hub.v1.GetInfrastructureDriftRequest
+	118, // 222: hub.v1.HubService.DiffContracts:input_type -> hub.v1.DiffContractsRequest
+	121, // 223: hub.v1.HubService.DiffProductManifests:input_type -> hub.v1.DiffProductManifestsRequest
+	123, // 224: hub.v1.HubService.GetTrustScorecard:input_type -> hub.v1.GetTrustScorecardRequest
+	125, // 225: hub.v1.HubService.ListTrustScorecards:input_type -> hub.v1.ListTrustScorecardsRequest
+	133, // 226: hub.v1.HubService.GetLineageGraph:input_type -> hub.v1.GetLineageGraphRequest
+	135, // 227: hub.v1.HubService.IngestLineageManifest:input_type -> hub.v1.IngestLineageManifestRequest
+	137, // 228: hub.v1.HubService.ReplayLineageSubmissions:input_type -> hub.v1.ReplayLineageSubmissionsRequest
+	140, // 229: hub.v1.HubService.SetAssetState:input_type -> hub.v1.SetAssetStateRequest
+	142, // 230: hub.v1.HubService.GetEffectiveAssetState:input_type -> hub.v1.GetEffectiveAssetStateRequest
+	144, // 231: hub.v1.HubService.DeleteAssetState:input_type -> hub.v1.DeleteAssetStateRequest
+	146, // 232: hub.v1.HubService.ListSLAGaps:input_type -> hub.v1.ListSLAGapsRequest
+	148, // 233: hub.v1.HubService.AuditLineageReachability:input_type -> hub.v1.AuditLineageReachabilityRequest
+	150, // 234: hub.v1.HubService.GetTopologySignals:input_type -> hub.v1.GetTopologySignalsRequest
+	152, // 235: hub.v1.HubService.GetAssetTrafficLight:input_type -> hub.v1.GetAssetTrafficLightRequest
+	154, // 236: hub.v1.HubService.ListAssetIncidents:input_type -> hub.v1.ListAssetIncidentsRequest
+	156, // 237: hub.v1.HubService.GetAssetIncident:input_type -> hub.v1.GetAssetIncidentRequest
+	158, // 238: hub.v1.HubService.AcknowledgeIncident:input_type -> hub.v1.AcknowledgeIncidentRequest
+	160, // 239: hub.v1.HubService.CloseIncident:input_type -> hub.v1.CloseIncidentRequest
+	162, // 240: hub.v1.HubService.ListMonitoringTargets:input_type -> hub.v1.ListMonitoringTargetsRequest
+	168, // 241: hub.v1.HubService.SubmitAnomalyFeedback:input_type -> hub.v1.SubmitAnomalyFeedbackRequest
+	170, // 242: hub.v1.HubService.ListAnomalyFeedback:input_type -> hub.v1.ListAnomalyFeedbackRequest
+	67,  // 243: hub.v1.HubService.ValidateProduct:output_type -> hub.v1.ValidateProductResponse
+	69,  // 244: hub.v1.HubService.RegisterProduct:output_type -> hub.v1.RegisterProductResponse
+	71,  // 245: hub.v1.HubService.GetProduct:output_type -> hub.v1.GetProductResponse
+	73,  // 246: hub.v1.HubService.GetProductSchema:output_type -> hub.v1.GetProductSchemaResponse
+	75,  // 247: hub.v1.HubService.GetContract:output_type -> hub.v1.GetContractResponse
+	77,  // 248: hub.v1.HubService.ListContracts:output_type -> hub.v1.ListContractsResponse
+	79,  // 249: hub.v1.HubService.Ping:output_type -> hub.v1.PingResponse
+	81,  // 250: hub.v1.HubService.ValidateSchema:output_type -> hub.v1.ValidateSchemaResponse
+	83,  // 251: hub.v1.HubService.DeleteProduct:output_type -> hub.v1.DeleteProductResponse
+	63,  // 252: hub.v1.HubService.CheckDownstreamImpact:output_type -> hub.v1.CheckDownstreamImpactResponse
+	85,  // 253: hub.v1.HubService.RegisterEntity:output_type -> hub.v1.RegisterEntityResponse
+	87,  // 254: hub.v1.HubService.GetEntity:output_type -> hub.v1.GetEntityResponse
+	89,  // 255: hub.v1.HubService.ListEntities:output_type -> hub.v1.ListEntitiesResponse
+	91,  // 256: hub.v1.HubService.CheckEntityImpact:output_type -> hub.v1.CheckEntityImpactResponse
+	93,  // 257: hub.v1.HubService.DeleteEntity:output_type -> hub.v1.DeleteEntityResponse
+	95,  // 258: hub.v1.HubService.RegisterTeam:output_type -> hub.v1.RegisterTeamResponse
+	97,  // 259: hub.v1.HubService.GetTeam:output_type -> hub.v1.GetTeamResponse
+	99,  // 260: hub.v1.HubService.ListTeams:output_type -> hub.v1.ListTeamsResponse
+	101, // 261: hub.v1.HubService.DeleteTeam:output_type -> hub.v1.DeleteTeamResponse
+	61,  // 262: hub.v1.HubService.RegisterContract:output_type -> hub.v1.RegisterContractResponse
+	57,  // 263: hub.v1.HubService.ListProducts:output_type -> hub.v1.ListProductsResponse
+	59,  // 264: hub.v1.HubService.SyncProduct:output_type -> hub.v1.SyncProductResponse
+	51,  // 265: hub.v1.HubService.RecordAuditRun:output_type -> hub.v1.RecordAuditRunResponse
+	53,  // 266: hub.v1.HubService.ListAuditRuns:output_type -> hub.v1.ListAuditRunsResponse
+	48,  // 267: hub.v1.HubService.SendAlert:output_type -> hub.v1.SendAlertResponse
+	36,  // 268: hub.v1.HubService.AnalyzeImpact:output_type -> hub.v1.AnalyzeImpactResponse
+	42,  // 269: hub.v1.HubService.Subscribe:output_type -> hub.v1.SubscribeResponse
+	44,  // 270: hub.v1.HubService.Unsubscribe:output_type -> hub.v1.UnsubscribeResponse
+	46,  // 271: hub.v1.HubService.ListSubscriptions:output_type -> hub.v1.ListSubscriptionsResponse
+	40,  // 272: hub.v1.HubService.IngestEvent:output_type -> hub.v1.IngestEventResponse
+	29,  // 273: hub.v1.HubService.ExtractDSARPlan:output_type -> hub.v1.ExtractDSARPlanResponse
+	32,  // 274: hub.v1.HubService.PackageDSAR:output_type -> hub.v1.PackageDSARResponse
+	34,  // 275: hub.v1.HubService.VerifyRTBF:output_type -> hub.v1.VerifyRTBFResponse
+	17,  // 276: hub.v1.HubService.ReportAnomaly:output_type -> hub.v1.ReportAnomalyResponse
+	19,  // 277: hub.v1.HubService.GetHealth:output_type -> hub.v1.GetHealthResponse
+	21,  // 278: hub.v1.HubService.GetHealthHistory:output_type -> hub.v1.GetHealthHistoryResponse
+	24,  // 279: hub.v1.HubService.GetBlastRadius:output_type -> hub.v1.GetBlastRadiusResponse
+	27,  // 280: hub.v1.HubService.GetRootCause:output_type -> hub.v1.GetRootCauseResponse
+	103, // 281: hub.v1.HubService.GetTaxonomyMappings:output_type -> hub.v1.GetTaxonomyMappingsResponse
+	106, // 282: hub.v1.HubService.RegisterDemandLocks:output_type -> hub.v1.RegisterDemandLocksResponse
+	108, // 283: hub.v1.HubService.ListDemandLocks:output_type -> hub.v1.ListDemandLocksResponse
+	115, // 284: hub.v1.HubService.GetInfrastructureDrift:output_type -> hub.v1.GetInfrastructureDriftResponse
+	119, // 285: hub.v1.HubService.DiffContracts:output_type -> hub.v1.DiffContractsResponse
+	122, // 286: hub.v1.HubService.DiffProductManifests:output_type -> hub.v1.DiffProductManifestsResponse
+	124, // 287: hub.v1.HubService.GetTrustScorecard:output_type -> hub.v1.GetTrustScorecardResponse
+	126, // 288: hub.v1.HubService.ListTrustScorecards:output_type -> hub.v1.ListTrustScorecardsResponse
+	134, // 289: hub.v1.HubService.GetLineageGraph:output_type -> hub.v1.GetLineageGraphResponse
+	136, // 290: hub.v1.HubService.IngestLineageManifest:output_type -> hub.v1.IngestLineageManifestResponse
+	138, // 291: hub.v1.HubService.ReplayLineageSubmissions:output_type -> hub.v1.ReplayLineageSubmissionsResponse
+	141, // 292: hub.v1.HubService.SetAssetState:output_type -> hub.v1.SetAssetStateResponse
+	143, // 293: hub.v1.HubService.GetEffectiveAssetState:output_type -> hub.v1.GetEffectiveAssetStateResponse
+	145, // 294: hub.v1.HubService.DeleteAssetState:output_type -> hub.v1.DeleteAssetStateResponse
+	147, // 295: hub.v1.HubService.ListSLAGaps:output_type -> hub.v1.ListSLAGapsResponse
+	149, // 296: hub.v1.HubService.AuditLineageReachability:output_type -> hub.v1.AuditLineageReachabilityResponse
+	151, // 297: hub.v1.HubService.GetTopologySignals:output_type -> hub.v1.GetTopologySignalsResponse
+	153, // 298: hub.v1.HubService.GetAssetTrafficLight:output_type -> hub.v1.GetAssetTrafficLightResponse
+	155, // 299: hub.v1.HubService.ListAssetIncidents:output_type -> hub.v1.ListAssetIncidentsResponse
+	157, // 300: hub.v1.HubService.GetAssetIncident:output_type -> hub.v1.GetAssetIncidentResponse
+	159, // 301: hub.v1.HubService.AcknowledgeIncident:output_type -> hub.v1.AcknowledgeIncidentResponse
+	161, // 302: hub.v1.HubService.CloseIncident:output_type -> hub.v1.CloseIncidentResponse
+	167, // 303: hub.v1.HubService.ListMonitoringTargets:output_type -> hub.v1.ListMonitoringTargetsResponse
+	169, // 304: hub.v1.HubService.SubmitAnomalyFeedback:output_type -> hub.v1.SubmitAnomalyFeedbackResponse
+	171, // 305: hub.v1.HubService.ListAnomalyFeedback:output_type -> hub.v1.ListAnomalyFeedbackResponse
+	243, // [243:306] is the sub-list for method output_type
+	180, // [180:243] is the sub-list for method input_type
+	180, // [180:180] is the sub-list for extension type_name
+	180, // [180:180] is the sub-list for extension extendee
+	0,   // [0:180] is the sub-list for field type_name
 }
 
 func init() { file_hub_v1_hub_proto_init() }
@@ -12723,13 +13923,14 @@ func file_hub_v1_hub_proto_init() {
 	file_hub_v1_hub_proto_msgTypes[100].OneofWrappers = []any{}
 	file_hub_v1_hub_proto_msgTypes[105].OneofWrappers = []any{}
 	file_hub_v1_hub_proto_msgTypes[124].OneofWrappers = []any{}
+	file_hub_v1_hub_proto_msgTypes[147].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hub_v1_hub_proto_rawDesc), len(file_hub_v1_hub_proto_rawDesc)),
 			NumEnums:      16,
-			NumMessages:   155,
+			NumMessages:   167,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

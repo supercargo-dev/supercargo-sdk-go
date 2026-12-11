@@ -2,6 +2,7 @@ package clients_test
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net"
@@ -27,11 +28,61 @@ import (
 type mockVaultServer struct {
 	vaultv1.UnimplementedVaultServiceServer
 	mu                  sync.Mutex
+	tokenizeCalls       atomic.Int32
 	batchCalls          atomic.Int32
 	failCount           int32
 	chunkSizes          []int
 	overrideResp        *vaultv1.BatchTokenizeResponse
+	customTokenize      func(ctx context.Context, req *vaultv1.TokenizeRequest) (*vaultv1.TokenizeResponse, error)
 	customBatchTokenize func(ctx context.Context, req *vaultv1.BatchTokenizeRequest) (*vaultv1.BatchTokenizeResponse, error)
+}
+
+func mockEncryptedValues(fields []*vaultv1.EncryptFieldInput) []*vaultv1.EncryptedFieldOutput {
+	if len(fields) == 0 {
+		return nil
+	}
+	out := make([]*vaultv1.EncryptedFieldOutput, 0, len(fields))
+	for _, f := range fields {
+		if f == nil {
+			continue
+		}
+		payload := base64.StdEncoding.EncodeToString([]byte("cipher:" + f.Key + ":" + f.AadField))
+		out = append(out, &vaultv1.EncryptedFieldOutput{
+			Key:        f.Key,
+			Ciphertext: "enc:v1:" + payload,
+		})
+	}
+	return out
+}
+
+func (m *mockVaultServer) Tokenize(ctx context.Context, req *vaultv1.TokenizeRequest) (*vaultv1.TokenizeResponse, error) {
+	call := m.tokenizeCalls.Add(1)
+	if m.customTokenize != nil {
+		return m.customTokenize(ctx, req)
+	}
+	if call <= m.failCount {
+		return nil, status.Error(codes.ResourceExhausted, "quota exceeded temporarily")
+	}
+
+	tokens := make(map[string]string, len(req.Cascade)*2)
+	for idx, ident := range req.Cascade {
+		if ident == nil {
+			continue
+		}
+		tok := fmt.Sprintf("tok-single-%d", idx)
+		if ident.Urn != "" {
+			tokens[ident.Urn+":"+ident.Value] = tok
+		}
+		if _, exists := tokens[ident.Value]; !exists {
+			tokens[ident.Value] = tok
+		}
+	}
+
+	return &vaultv1.TokenizeResponse{
+		Tokens:          tokens,
+		IdSearchHash:    "hash-single",
+		EncryptedValues: mockEncryptedValues(req.EncryptFields),
+	}, nil
 }
 
 func (m *mockVaultServer) BatchTokenize(ctx context.Context, req *vaultv1.BatchTokenizeRequest) (*vaultv1.BatchTokenizeResponse, error) {
@@ -66,9 +117,10 @@ func (m *mockVaultServer) BatchTokenize(ctx context.Context, req *vaultv1.BatchT
 			}
 		}
 		results = append(results, &vaultv1.EntityCascadeResult{
-			ContextId:    c.ContextId,
-			Tokens:       tokens,
-			IdSearchHash: "hash-" + c.ContextId,
+			ContextId:       c.ContextId,
+			Tokens:          tokens,
+			IdSearchHash:    "hash-" + c.ContextId,
+			EncryptedValues: mockEncryptedValues(c.EncryptFields),
 		})
 	}
 
@@ -1429,5 +1481,201 @@ func TestVaultClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing.T
 			assert.NotContains(t, err.Error(), tok2)
 			assert.NotContains(t, err.Error(), "[REDACTED]0")
 		})
+	})
+}
+
+func TestVaultClient_Subcutaneous_TokenizeAndBatchEncryptFields(t *testing.T) {
+	t.Parallel()
+	const validSecret = "valid-vault-token-1640"
+	const invalidSecret = "bad-vault-secret-1640"
+	const domainURN = "urn:supercargo:hub:identity_domain:default"
+
+	t.Run("Tokenize with EncryptFields succeeds and maps EncryptedValues by Key", func(t *testing.T) {
+		t.Parallel()
+		mockSrv := &mockVaultServer{}
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+
+		client, err := clients.NewVaultClient(
+			"bufnet",
+			clients.WithGRPCConn(conn),
+			clients.WithToken(validSecret),
+			clients.WithMaxRetries(3),
+			clients.WithRetryDelay(5*time.Millisecond),
+		)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = client.Close() })
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		res, err := client.Tokenize(
+			ctx,
+			domainURN,
+			[]*vaultv1.EntityIdentifier{
+				{Urn: "urn:supercargo:hub:entity:email", Value: "alice@example.com"},
+			},
+			clients.EncryptFieldInput{
+				Key:       "full_name",
+				AADField:  "full_name",
+				Plaintext: "Alice Example",
+			},
+			clients.EncryptFieldInput{
+				Key:       "notes",
+				AADField:  "notes",
+				Plaintext: "VIP customer",
+			},
+		)
+		require.NoError(t, err)
+		require.NotNil(t, res)
+		assert.Equal(t, int32(1), interceptorCalls.Load())
+		assert.Equal(t, int32(1), mockSrv.tokenizeCalls.Load())
+		assert.Equal(t, "tok-single-0", res.Tokens["urn:supercargo:hub:entity:email:alice@example.com"])
+		assert.Equal(t, "hash-single", res.IDSearchHash)
+		require.Len(t, res.EncryptedValues, 2)
+		assert.Equal(t, "enc:v1:"+base64.StdEncoding.EncodeToString([]byte("cipher:full_name:full_name")), res.EncryptedValues["full_name"])
+		assert.Equal(t, "enc:v1:"+base64.StdEncoding.EncodeToString([]byte("cipher:notes:notes")), res.EncryptedValues["notes"])
+	})
+
+	t.Run("BatchTokenize with EncryptFields returns validated EncryptedValues via EncryptedValuesMap", func(t *testing.T) {
+		t.Parallel()
+		mockSrv := &mockVaultServer{}
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+
+		client, err := clients.NewVaultClient(
+			"bufnet",
+			clients.WithGRPCConn(conn),
+			clients.WithToken(validSecret),
+			clients.WithMaxRetries(3),
+			clients.WithRetryDelay(5*time.Millisecond),
+		)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = client.Close() })
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		results, err := client.BatchTokenize(ctx, domainURN, []*vaultv1.EntityCascade{
+			{
+				ContextId: "ctx-enc-1",
+				Identifiers: []*vaultv1.EntityIdentifier{
+					{Urn: "urn:supercargo:hub:entity:email", Value: "bob@example.com"},
+				},
+				EncryptFields: []*vaultv1.EncryptFieldInput{
+					{Key: "address", AadField: "street_address", Plaintext: "123 Main St"},
+				},
+			},
+		})
+		require.NoError(t, err)
+		require.Len(t, results, 1)
+		assert.Equal(t, int32(1), interceptorCalls.Load())
+		assert.Equal(t, int32(1), mockSrv.batchCalls.Load())
+
+		encMap, err := clients.EncryptedValuesMap(results[0].EncryptedValues)
+		require.NoError(t, err)
+		assert.Equal(t, map[string]string{
+			"address": "enc:v1:" + base64.StdEncoding.EncodeToString([]byte("cipher:address:street_address")),
+		}, encMap)
+	})
+
+	t.Run("backwards compatible empty EncryptFields for Tokenize and BatchTokenize", func(t *testing.T) {
+		t.Parallel()
+		mockSrv := &mockVaultServer{}
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+
+		client, err := clients.NewVaultClient(
+			"bufnet",
+			clients.WithGRPCConn(conn),
+			clients.WithToken(validSecret),
+		)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = client.Close() })
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		tokRes, err := client.Tokenize(ctx, domainURN, []*vaultv1.EntityIdentifier{
+			{Urn: "urn:supercargo:hub:entity:email", Value: "carol@example.com"},
+		})
+		require.NoError(t, err)
+		require.NotNil(t, tokRes)
+		assert.NotNil(t, tokRes.EncryptedValues)
+		assert.Empty(t, tokRes.EncryptedValues)
+
+		batchRes, err := client.BatchTokenize(ctx, domainURN, []*vaultv1.EntityCascade{
+			{
+				ContextId: "ctx-legacy",
+				Identifiers: []*vaultv1.EntityIdentifier{
+					{Urn: "urn:supercargo:hub:entity:email", Value: "carol@example.com"},
+				},
+			},
+		})
+		require.NoError(t, err)
+		require.Len(t, batchRes, 1)
+		assert.Empty(t, batchRes[0].EncryptedValues)
+		assert.Equal(t, int32(2), interceptorCalls.Load())
+	})
+
+	t.Run("Tokenize dual-assertion auth fails closed in 1 interceptor call with Bearer redacted", func(t *testing.T) {
+		t.Parallel()
+		mockSrv := &mockVaultServer{}
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+
+		client, err := clients.NewVaultClient(
+			"bufnet",
+			clients.WithGRPCConn(conn),
+			clients.WithToken(invalidSecret),
+			clients.WithMaxRetries(3),
+			clients.WithRetryDelay(5*time.Millisecond),
+		)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = client.Close() })
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		_, err = client.Tokenize(ctx, domainURN, []*vaultv1.EntityIdentifier{
+			{Urn: "urn:supercargo:hub:entity:email", Value: "alice@example.com"},
+		}, clients.EncryptFieldInput{
+			Key:       "full_name",
+			AADField:  "full_name",
+			Plaintext: "Alice Secret",
+		})
+		require.Error(t, err)
+		st, ok := status.FromError(err)
+		require.True(t, ok, "expected gRPC status error, got: %v", err)
+		assert.Equal(t, codes.Unauthenticated, st.Code())
+		assert.Equal(t, int32(1), interceptorCalls.Load())
+		assert.Equal(t, int32(0), mockSrv.tokenizeCalls.Load())
+		assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+		assert.NotContains(t, err.Error(), invalidSecret)
+		assert.NotContains(t, err.Error(), "Alice Secret")
+	})
+
+	t.Run("Tokenize missing auth metadata fails closed with codes.Unauthenticated in 1 call", func(t *testing.T) {
+		t.Parallel()
+		mockSrv := &mockVaultServer{}
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+
+		client, err := clients.NewVaultClient(
+			"bufnet",
+			clients.WithGRPCConn(conn),
+			clients.WithMaxRetries(3),
+			clients.WithRetryDelay(5*time.Millisecond),
+		)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = client.Close() })
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		_, err = client.Tokenize(ctx, domainURN, []*vaultv1.EntityIdentifier{
+			{Urn: "urn:supercargo:hub:entity:email", Value: "alice@example.com"},
+		})
+		require.Error(t, err)
+		st, ok := status.FromError(err)
+		require.True(t, ok)
+		assert.Equal(t, codes.Unauthenticated, st.Code())
+		assert.Equal(t, int32(1), interceptorCalls.Load())
+		assert.Equal(t, int32(0), mockSrv.tokenizeCalls.Load())
 	})
 }

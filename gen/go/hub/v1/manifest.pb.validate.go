@@ -1921,6 +1921,37 @@ func (m *ProductMeta) validate(all bool) error {
 
 	// no validation rules for Archetype
 
+	// no validation rules for Domain
+
+	if all {
+		switch v := interface{}(m.GetFinops()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, ProductMetaValidationError{
+					field:  "Finops",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, ProductMetaValidationError{
+					field:  "Finops",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetFinops()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return ProductMetaValidationError{
+				field:  "Finops",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
 	if len(errors) > 0 {
 		return ProductMetaMultiError(errors)
 	}
@@ -2001,6 +2032,111 @@ var _ interface {
 var _ProductMeta_Urn_Pattern = regexp.MustCompile("^urn:supercargo:[a-z0-9-]+:[a-z0-9_-]+:[a-z0-9.-]+(:[a-z0-9.-]+)?$")
 
 var _ProductMeta_CommitSha_Pattern = regexp.MustCompile("^[0-9a-f]{40}$")
+
+// Validate checks the field values on FinOpsConfig with the rules defined in
+// the proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *FinOpsConfig) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on FinOpsConfig with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// result is a list of violation errors wrapped in FinOpsConfigMultiError, or
+// nil if none found.
+func (m *FinOpsConfig) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *FinOpsConfig) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for CostCenter
+
+	// no validation rules for Domain
+
+	// no validation rules for Labels
+
+	if len(errors) > 0 {
+		return FinOpsConfigMultiError(errors)
+	}
+
+	return nil
+}
+
+// FinOpsConfigMultiError is an error wrapping multiple validation errors
+// returned by FinOpsConfig.ValidateAll() if the designated constraints aren't met.
+type FinOpsConfigMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m FinOpsConfigMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m FinOpsConfigMultiError) AllErrors() []error { return m }
+
+// FinOpsConfigValidationError is the validation error returned by
+// FinOpsConfig.Validate if the designated constraints aren't met.
+type FinOpsConfigValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e FinOpsConfigValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e FinOpsConfigValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e FinOpsConfigValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e FinOpsConfigValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e FinOpsConfigValidationError) ErrorName() string { return "FinOpsConfigValidationError" }
+
+// Error satisfies the builtin error interface
+func (e FinOpsConfigValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sFinOpsConfig.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = FinOpsConfigValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = FinOpsConfigValidationError{}
 
 // Validate checks the field values on Owner with the rules defined in the
 // proto definition for this message. If any rules are violated, the first
@@ -2502,6 +2638,35 @@ func (m *OutputPort) validate(all bool) error {
 		}
 	}
 
+	if all {
+		switch v := interface{}(m.GetMonitoring()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, OutputPortValidationError{
+					field:  "Monitoring",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, OutputPortValidationError{
+					field:  "Monitoring",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetMonitoring()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return OutputPortValidationError{
+				field:  "Monitoring",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
 	if len(errors) > 0 {
 		return OutputPortMultiError(errors)
 	}
@@ -2578,6 +2743,368 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = OutputPortValidationError{}
+
+// Validate checks the field values on FieldMonitoringConfig with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *FieldMonitoringConfig) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on FieldMonitoringConfig with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// FieldMonitoringConfigMultiError, or nil if none found.
+func (m *FieldMonitoringConfig) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *FieldMonitoringConfig) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Sensitivity
+
+	// no validation rules for Direction
+
+	// no validation rules for DetectionMode
+
+	if m.AnomalyProbThreshold != nil {
+
+		if val := m.GetAnomalyProbThreshold(); val < 0.9 || val > 0.995 {
+			err := FieldMonitoringConfigValidationError{
+				field:  "AnomalyProbThreshold",
+				reason: "value must be inside range [0.9, 0.995]",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+
+	}
+
+	if m.MinAbsDelta != nil {
+
+		if m.GetMinAbsDelta() < 0 {
+			err := FieldMonitoringConfigValidationError{
+				field:  "MinAbsDelta",
+				reason: "value must be greater than or equal to 0",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+
+	}
+
+	if m.MinRelDeltaPct != nil {
+
+		if m.GetMinRelDeltaPct() < 0 {
+			err := FieldMonitoringConfigValidationError{
+				field:  "MinRelDeltaPct",
+				reason: "value must be greater than or equal to 0",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+
+	}
+
+	if len(errors) > 0 {
+		return FieldMonitoringConfigMultiError(errors)
+	}
+
+	return nil
+}
+
+// FieldMonitoringConfigMultiError is an error wrapping multiple validation
+// errors returned by FieldMonitoringConfig.ValidateAll() if the designated
+// constraints aren't met.
+type FieldMonitoringConfigMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m FieldMonitoringConfigMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m FieldMonitoringConfigMultiError) AllErrors() []error { return m }
+
+// FieldMonitoringConfigValidationError is the validation error returned by
+// FieldMonitoringConfig.Validate if the designated constraints aren't met.
+type FieldMonitoringConfigValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e FieldMonitoringConfigValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e FieldMonitoringConfigValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e FieldMonitoringConfigValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e FieldMonitoringConfigValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e FieldMonitoringConfigValidationError) ErrorName() string {
+	return "FieldMonitoringConfigValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e FieldMonitoringConfigValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sFieldMonitoringConfig.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = FieldMonitoringConfigValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = FieldMonitoringConfigValidationError{}
+
+// Validate checks the field values on OutputMonitoringConfig with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *OutputMonitoringConfig) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on OutputMonitoringConfig with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// OutputMonitoringConfigMultiError, or nil if none found.
+func (m *OutputMonitoringConfig) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *OutputMonitoringConfig) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Enabled
+
+	// no validation rules for Window
+
+	// no validation rules for Schedule
+
+	{
+		sorted_keys := make([]string, len(m.GetFields()))
+		i := 0
+		for key := range m.GetFields() {
+			sorted_keys[i] = key
+			i++
+		}
+		sort.Slice(sorted_keys, func(i, j int) bool { return sorted_keys[i] < sorted_keys[j] })
+		for _, key := range sorted_keys {
+			val := m.GetFields()[key]
+			_ = val
+
+			// no validation rules for Fields[key]
+
+			if all {
+				switch v := interface{}(val).(type) {
+				case interface{ ValidateAll() error }:
+					if err := v.ValidateAll(); err != nil {
+						errors = append(errors, OutputMonitoringConfigValidationError{
+							field:  fmt.Sprintf("Fields[%v]", key),
+							reason: "embedded message failed validation",
+							cause:  err,
+						})
+					}
+				case interface{ Validate() error }:
+					if err := v.Validate(); err != nil {
+						errors = append(errors, OutputMonitoringConfigValidationError{
+							field:  fmt.Sprintf("Fields[%v]", key),
+							reason: "embedded message failed validation",
+							cause:  err,
+						})
+					}
+				}
+			} else if v, ok := interface{}(val).(interface{ Validate() error }); ok {
+				if err := v.Validate(); err != nil {
+					return OutputMonitoringConfigValidationError{
+						field:  fmt.Sprintf("Fields[%v]", key),
+						reason: "embedded message failed validation",
+						cause:  err,
+					}
+				}
+			}
+
+		}
+	}
+
+	// no validation rules for EnableUnpartitionedFallback
+
+	// no validation rules for PartitionColumn
+
+	// no validation rules for Location
+
+	// no validation rules for Direction
+
+	// no validation rules for DetectionMode
+
+	if m.AnomalyProbThreshold != nil {
+
+		if val := m.GetAnomalyProbThreshold(); val < 0.9 || val > 0.995 {
+			err := OutputMonitoringConfigValidationError{
+				field:  "AnomalyProbThreshold",
+				reason: "value must be inside range [0.9, 0.995]",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+
+	}
+
+	if m.MinAbsDelta != nil {
+
+		if m.GetMinAbsDelta() < 0 {
+			err := OutputMonitoringConfigValidationError{
+				field:  "MinAbsDelta",
+				reason: "value must be greater than or equal to 0",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+
+	}
+
+	if m.MinRelDeltaPct != nil {
+
+		if m.GetMinRelDeltaPct() < 0 {
+			err := OutputMonitoringConfigValidationError{
+				field:  "MinRelDeltaPct",
+				reason: "value must be greater than or equal to 0",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+
+	}
+
+	if len(errors) > 0 {
+		return OutputMonitoringConfigMultiError(errors)
+	}
+
+	return nil
+}
+
+// OutputMonitoringConfigMultiError is an error wrapping multiple validation
+// errors returned by OutputMonitoringConfig.ValidateAll() if the designated
+// constraints aren't met.
+type OutputMonitoringConfigMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m OutputMonitoringConfigMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m OutputMonitoringConfigMultiError) AllErrors() []error { return m }
+
+// OutputMonitoringConfigValidationError is the validation error returned by
+// OutputMonitoringConfig.Validate if the designated constraints aren't met.
+type OutputMonitoringConfigValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e OutputMonitoringConfigValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e OutputMonitoringConfigValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e OutputMonitoringConfigValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e OutputMonitoringConfigValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e OutputMonitoringConfigValidationError) ErrorName() string {
+	return "OutputMonitoringConfigValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e OutputMonitoringConfigValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sOutputMonitoringConfig.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = OutputMonitoringConfigValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = OutputMonitoringConfigValidationError{}
 
 // Validate checks the field values on PhysicalConfig with the rules defined in
 // the proto definition for this message. If any rules are violated, the first

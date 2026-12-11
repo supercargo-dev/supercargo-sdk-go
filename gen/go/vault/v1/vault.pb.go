@@ -175,7 +175,9 @@ type TokenizeRequest struct {
 	// Reference to the IdentityDomain governing pseudonymization.
 	IdentityDomainUrn string `protobuf:"bytes,1,opt,name=identity_domain_urn,json=identityDomainUrn,proto3" json:"identity_domain_urn,omitempty"`
 	// Ranked cascade of identifiers with cleartext values for identity resolution.
-	Cascade       []*EntityIdentifier `protobuf:"bytes,2,rep,name=cascade,proto3" json:"cascade,omitempty"`
+	Cascade []*EntityIdentifier `protobuf:"bytes,2,rep,name=cascade,proto3" json:"cascade,omitempty"`
+	// Optional fields to encrypt inline under the resolved canonical entity DEK.
+	EncryptFields []*EncryptFieldInput `protobuf:"bytes,3,rep,name=encrypt_fields,json=encryptFields,proto3" json:"encrypt_fields,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -224,6 +226,130 @@ func (x *TokenizeRequest) GetCascade() []*EntityIdentifier {
 	return nil
 }
 
+func (x *TokenizeRequest) GetEncryptFields() []*EncryptFieldInput {
+	if x != nil {
+		return x.EncryptFields
+	}
+	return nil
+}
+
+type EncryptFieldInput struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Logical key identifying the encrypted field in the response.
+	Key string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	// BigQuery/analytics column name bound into AEAD associated data (AAD).
+	AadField string `protobuf:"bytes,2,opt,name=aad_field,json=aadField,proto3" json:"aad_field,omitempty"`
+	// Cleartext field value to encrypt under the entity DEK.
+	Plaintext     string `protobuf:"bytes,3,opt,name=plaintext,proto3" json:"plaintext,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EncryptFieldInput) Reset() {
+	*x = EncryptFieldInput{}
+	mi := &file_vault_v1_vault_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EncryptFieldInput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EncryptFieldInput) ProtoMessage() {}
+
+func (x *EncryptFieldInput) ProtoReflect() protoreflect.Message {
+	mi := &file_vault_v1_vault_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EncryptFieldInput.ProtoReflect.Descriptor instead.
+func (*EncryptFieldInput) Descriptor() ([]byte, []int) {
+	return file_vault_v1_vault_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *EncryptFieldInput) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *EncryptFieldInput) GetAadField() string {
+	if x != nil {
+		return x.AadField
+	}
+	return ""
+}
+
+func (x *EncryptFieldInput) GetPlaintext() string {
+	if x != nil {
+		return x.Plaintext
+	}
+	return ""
+}
+
+type EncryptedFieldOutput struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Logical key echoing EncryptFieldInput.key.
+	Key string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	// AEAD ciphertext framed as enc:v1:<base64_std_encoding(tink_aead_ciphertext)>.
+	Ciphertext    string `protobuf:"bytes,2,opt,name=ciphertext,proto3" json:"ciphertext,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EncryptedFieldOutput) Reset() {
+	*x = EncryptedFieldOutput{}
+	mi := &file_vault_v1_vault_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EncryptedFieldOutput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EncryptedFieldOutput) ProtoMessage() {}
+
+func (x *EncryptedFieldOutput) ProtoReflect() protoreflect.Message {
+	mi := &file_vault_v1_vault_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EncryptedFieldOutput.ProtoReflect.Descriptor instead.
+func (*EncryptedFieldOutput) Descriptor() ([]byte, []int) {
+	return file_vault_v1_vault_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *EncryptedFieldOutput) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *EncryptedFieldOutput) GetCiphertext() string {
+	if x != nil {
+		return x.Ciphertext
+	}
+	return ""
+}
+
 type EntityIdentifier struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Entity type URN (e.g., urn:supercargo:entity:contact:email).
@@ -238,7 +364,7 @@ type EntityIdentifier struct {
 
 func (x *EntityIdentifier) Reset() {
 	*x = EntityIdentifier{}
-	mi := &file_vault_v1_vault_proto_msgTypes[3]
+	mi := &file_vault_v1_vault_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -250,7 +376,7 @@ func (x *EntityIdentifier) String() string {
 func (*EntityIdentifier) ProtoMessage() {}
 
 func (x *EntityIdentifier) ProtoReflect() protoreflect.Message {
-	mi := &file_vault_v1_vault_proto_msgTypes[3]
+	mi := &file_vault_v1_vault_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -263,7 +389,7 @@ func (x *EntityIdentifier) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EntityIdentifier.ProtoReflect.Descriptor instead.
 func (*EntityIdentifier) Descriptor() ([]byte, []int) {
-	return file_vault_v1_vault_proto_rawDescGZIP(), []int{3}
+	return file_vault_v1_vault_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *EntityIdentifier) GetUrn() string {
@@ -292,14 +418,16 @@ type TokenizeResponse struct {
 	// Map of cleartext value to Sovereign Token (Hex HMAC-SHA256).
 	Tokens map[string]string `protobuf:"bytes,1,rep,name=tokens,proto3" json:"tokens,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// The Blind Index for the entity (HMAC-SHA256 of the federated_id).
-	IdSearchHash  string `protobuf:"bytes,2,opt,name=id_search_hash,json=idSearchHash,proto3" json:"id_search_hash,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	IdSearchHash string `protobuf:"bytes,2,opt,name=id_search_hash,json=idSearchHash,proto3" json:"id_search_hash,omitempty"`
+	// Encrypted field outputs ordered 1:1 with encrypt_fields.
+	EncryptedValues []*EncryptedFieldOutput `protobuf:"bytes,3,rep,name=encrypted_values,json=encryptedValues,proto3" json:"encrypted_values,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *TokenizeResponse) Reset() {
 	*x = TokenizeResponse{}
-	mi := &file_vault_v1_vault_proto_msgTypes[4]
+	mi := &file_vault_v1_vault_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -311,7 +439,7 @@ func (x *TokenizeResponse) String() string {
 func (*TokenizeResponse) ProtoMessage() {}
 
 func (x *TokenizeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vault_v1_vault_proto_msgTypes[4]
+	mi := &file_vault_v1_vault_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -324,7 +452,7 @@ func (x *TokenizeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TokenizeResponse.ProtoReflect.Descriptor instead.
 func (*TokenizeResponse) Descriptor() ([]byte, []int) {
-	return file_vault_v1_vault_proto_rawDescGZIP(), []int{4}
+	return file_vault_v1_vault_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *TokenizeResponse) GetTokens() map[string]string {
@@ -341,19 +469,28 @@ func (x *TokenizeResponse) GetIdSearchHash() string {
 	return ""
 }
 
+func (x *TokenizeResponse) GetEncryptedValues() []*EncryptedFieldOutput {
+	if x != nil {
+		return x.EncryptedValues
+	}
+	return nil
+}
+
 type EntityCascade struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Context ID identifying the specific entity/record context (e.g., sender, recipient, user_123).
 	ContextId string `protobuf:"bytes,1,opt,name=context_id,json=contextId,proto3" json:"context_id,omitempty"`
 	// Ranked cascade of identifiers with cleartext values for this entity.
-	Identifiers   []*EntityIdentifier `protobuf:"bytes,2,rep,name=identifiers,proto3" json:"identifiers,omitempty"`
+	Identifiers []*EntityIdentifier `protobuf:"bytes,2,rep,name=identifiers,proto3" json:"identifiers,omitempty"`
+	// Optional fields to encrypt inline under the resolved canonical entity DEK.
+	EncryptFields []*EncryptFieldInput `protobuf:"bytes,3,rep,name=encrypt_fields,json=encryptFields,proto3" json:"encrypt_fields,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *EntityCascade) Reset() {
 	*x = EntityCascade{}
-	mi := &file_vault_v1_vault_proto_msgTypes[5]
+	mi := &file_vault_v1_vault_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -365,7 +502,7 @@ func (x *EntityCascade) String() string {
 func (*EntityCascade) ProtoMessage() {}
 
 func (x *EntityCascade) ProtoReflect() protoreflect.Message {
-	mi := &file_vault_v1_vault_proto_msgTypes[5]
+	mi := &file_vault_v1_vault_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -378,7 +515,7 @@ func (x *EntityCascade) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EntityCascade.ProtoReflect.Descriptor instead.
 func (*EntityCascade) Descriptor() ([]byte, []int) {
-	return file_vault_v1_vault_proto_rawDescGZIP(), []int{5}
+	return file_vault_v1_vault_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *EntityCascade) GetContextId() string {
@@ -395,6 +532,13 @@ func (x *EntityCascade) GetIdentifiers() []*EntityIdentifier {
 	return nil
 }
 
+func (x *EntityCascade) GetEncryptFields() []*EncryptFieldInput {
+	if x != nil {
+		return x.EncryptFields
+	}
+	return nil
+}
+
 type BatchTokenizeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Reference to the IdentityDomain governing pseudonymization.
@@ -407,7 +551,7 @@ type BatchTokenizeRequest struct {
 
 func (x *BatchTokenizeRequest) Reset() {
 	*x = BatchTokenizeRequest{}
-	mi := &file_vault_v1_vault_proto_msgTypes[6]
+	mi := &file_vault_v1_vault_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -419,7 +563,7 @@ func (x *BatchTokenizeRequest) String() string {
 func (*BatchTokenizeRequest) ProtoMessage() {}
 
 func (x *BatchTokenizeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vault_v1_vault_proto_msgTypes[6]
+	mi := &file_vault_v1_vault_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -432,7 +576,7 @@ func (x *BatchTokenizeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchTokenizeRequest.ProtoReflect.Descriptor instead.
 func (*BatchTokenizeRequest) Descriptor() ([]byte, []int) {
-	return file_vault_v1_vault_proto_rawDescGZIP(), []int{6}
+	return file_vault_v1_vault_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *BatchTokenizeRequest) GetIdentityDomainUrn() string {
@@ -456,14 +600,16 @@ type EntityCascadeResult struct {
 	// Map of cleartext value and composite (urn:value) to Sovereign Token (Hex HMAC-SHA256).
 	Tokens map[string]string `protobuf:"bytes,2,rep,name=tokens,proto3" json:"tokens,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// The Blind Index for the entity (HMAC-SHA256 of the federated_id).
-	IdSearchHash  string `protobuf:"bytes,3,opt,name=id_search_hash,json=idSearchHash,proto3" json:"id_search_hash,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	IdSearchHash string `protobuf:"bytes,3,opt,name=id_search_hash,json=idSearchHash,proto3" json:"id_search_hash,omitempty"`
+	// Encrypted field outputs ordered 1:1 with encrypt_fields.
+	EncryptedValues []*EncryptedFieldOutput `protobuf:"bytes,4,rep,name=encrypted_values,json=encryptedValues,proto3" json:"encrypted_values,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *EntityCascadeResult) Reset() {
 	*x = EntityCascadeResult{}
-	mi := &file_vault_v1_vault_proto_msgTypes[7]
+	mi := &file_vault_v1_vault_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -475,7 +621,7 @@ func (x *EntityCascadeResult) String() string {
 func (*EntityCascadeResult) ProtoMessage() {}
 
 func (x *EntityCascadeResult) ProtoReflect() protoreflect.Message {
-	mi := &file_vault_v1_vault_proto_msgTypes[7]
+	mi := &file_vault_v1_vault_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -488,7 +634,7 @@ func (x *EntityCascadeResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EntityCascadeResult.ProtoReflect.Descriptor instead.
 func (*EntityCascadeResult) Descriptor() ([]byte, []int) {
-	return file_vault_v1_vault_proto_rawDescGZIP(), []int{7}
+	return file_vault_v1_vault_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *EntityCascadeResult) GetContextId() string {
@@ -512,6 +658,13 @@ func (x *EntityCascadeResult) GetIdSearchHash() string {
 	return ""
 }
 
+func (x *EntityCascadeResult) GetEncryptedValues() []*EncryptedFieldOutput {
+	if x != nil {
+		return x.EncryptedValues
+	}
+	return nil
+}
+
 type BatchTokenizeResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Results corresponding to each input cascade.
@@ -522,7 +675,7 @@ type BatchTokenizeResponse struct {
 
 func (x *BatchTokenizeResponse) Reset() {
 	*x = BatchTokenizeResponse{}
-	mi := &file_vault_v1_vault_proto_msgTypes[8]
+	mi := &file_vault_v1_vault_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -534,7 +687,7 @@ func (x *BatchTokenizeResponse) String() string {
 func (*BatchTokenizeResponse) ProtoMessage() {}
 
 func (x *BatchTokenizeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vault_v1_vault_proto_msgTypes[8]
+	mi := &file_vault_v1_vault_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -547,7 +700,7 @@ func (x *BatchTokenizeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchTokenizeResponse.ProtoReflect.Descriptor instead.
 func (*BatchTokenizeResponse) Descriptor() ([]byte, []int) {
-	return file_vault_v1_vault_proto_rawDescGZIP(), []int{8}
+	return file_vault_v1_vault_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *BatchTokenizeResponse) GetResults() []*EntityCascadeResult {
@@ -567,7 +720,7 @@ type DeleteKeysetRequest struct {
 
 func (x *DeleteKeysetRequest) Reset() {
 	*x = DeleteKeysetRequest{}
-	mi := &file_vault_v1_vault_proto_msgTypes[9]
+	mi := &file_vault_v1_vault_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -579,7 +732,7 @@ func (x *DeleteKeysetRequest) String() string {
 func (*DeleteKeysetRequest) ProtoMessage() {}
 
 func (x *DeleteKeysetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vault_v1_vault_proto_msgTypes[9]
+	mi := &file_vault_v1_vault_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -592,7 +745,7 @@ func (x *DeleteKeysetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteKeysetRequest.ProtoReflect.Descriptor instead.
 func (*DeleteKeysetRequest) Descriptor() ([]byte, []int) {
-	return file_vault_v1_vault_proto_rawDescGZIP(), []int{9}
+	return file_vault_v1_vault_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *DeleteKeysetRequest) GetEntityUrn() string {
@@ -610,7 +763,7 @@ type DeleteKeysetResponse struct {
 
 func (x *DeleteKeysetResponse) Reset() {
 	*x = DeleteKeysetResponse{}
-	mi := &file_vault_v1_vault_proto_msgTypes[10]
+	mi := &file_vault_v1_vault_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -622,7 +775,7 @@ func (x *DeleteKeysetResponse) String() string {
 func (*DeleteKeysetResponse) ProtoMessage() {}
 
 func (x *DeleteKeysetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vault_v1_vault_proto_msgTypes[10]
+	mi := &file_vault_v1_vault_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -635,7 +788,7 @@ func (x *DeleteKeysetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteKeysetResponse.ProtoReflect.Descriptor instead.
 func (*DeleteKeysetResponse) Descriptor() ([]byte, []int) {
-	return file_vault_v1_vault_proto_rawDescGZIP(), []int{10}
+	return file_vault_v1_vault_proto_rawDescGZIP(), []int{12}
 }
 
 type SearchHashRequest struct {
@@ -654,7 +807,7 @@ type SearchHashRequest struct {
 
 func (x *SearchHashRequest) Reset() {
 	*x = SearchHashRequest{}
-	mi := &file_vault_v1_vault_proto_msgTypes[11]
+	mi := &file_vault_v1_vault_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -666,7 +819,7 @@ func (x *SearchHashRequest) String() string {
 func (*SearchHashRequest) ProtoMessage() {}
 
 func (x *SearchHashRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vault_v1_vault_proto_msgTypes[11]
+	mi := &file_vault_v1_vault_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -679,7 +832,7 @@ func (x *SearchHashRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchHashRequest.ProtoReflect.Descriptor instead.
 func (*SearchHashRequest) Descriptor() ([]byte, []int) {
-	return file_vault_v1_vault_proto_rawDescGZIP(), []int{11}
+	return file_vault_v1_vault_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SearchHashRequest) GetIdentityDomainUrn() string {
@@ -733,7 +886,7 @@ type SearchHashResponse struct {
 
 func (x *SearchHashResponse) Reset() {
 	*x = SearchHashResponse{}
-	mi := &file_vault_v1_vault_proto_msgTypes[12]
+	mi := &file_vault_v1_vault_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -745,7 +898,7 @@ func (x *SearchHashResponse) String() string {
 func (*SearchHashResponse) ProtoMessage() {}
 
 func (x *SearchHashResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vault_v1_vault_proto_msgTypes[12]
+	mi := &file_vault_v1_vault_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -758,7 +911,7 @@ func (x *SearchHashResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchHashResponse.ProtoReflect.Descriptor instead.
 func (*SearchHashResponse) Descriptor() ([]byte, []int) {
-	return file_vault_v1_vault_proto_rawDescGZIP(), []int{12}
+	return file_vault_v1_vault_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SearchHashResponse) GetSearchHash() string {
@@ -806,32 +959,45 @@ const file_vault_v1_vault_proto_rawDesc = "" +
 	"\"SERVING_STATUS_UNKNOWN_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16SERVING_STATUS_SERVING\x10\x01\x12\x1e\n" +
 	"\x1aSERVING_STATUS_NOT_SERVING\x10\x02\x12\"\n" +
-	"\x1eSERVING_STATUS_SERVICE_UNKNOWN\x10\x03\"\x95\x02\n" +
+	"\x1eSERVING_STATUS_SERVICE_UNKNOWN\x10\x03\"\xd9\x02\n" +
 	"\x0fTokenizeRequest\x12\xc1\x01\n" +
 	"\x13identity_domain_urn\x18\x01 \x01(\tB\x90\x01\xfaB\x8c\x01r\x89\x01\x10\x012\x84\x01^urn:supercargo:([a-z0-9-]+:(identity_domain|entity):[a-z0-9._-]+(:[a-z0-9._-]+)?|entity:[a-z0-9._-]+:[a-z0-9._-]+(:[a-z0-9._-]+)?)$R\x11identityDomainUrn\x12>\n" +
-	"\acascade\x18\x02 \x03(\v2\x1a.vault.v1.EntityIdentifierB\b\xfaB\x05\x92\x01\x02\b\x01R\acascade\"\xe2\x01\n" +
+	"\acascade\x18\x02 \x03(\v2\x1a.vault.v1.EntityIdentifierB\b\xfaB\x05\x92\x01\x02\b\x01R\acascade\x12B\n" +
+	"\x0eencrypt_fields\x18\x03 \x03(\v2\x1b.vault.v1.EncryptFieldInputR\rencryptFields\"`\n" +
+	"\x11EncryptFieldInput\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x1b\n" +
+	"\taad_field\x18\x02 \x01(\tR\baadField\x12\x1c\n" +
+	"\tplaintext\x18\x03 \x01(\tR\tplaintext\"H\n" +
+	"\x14EncryptedFieldOutput\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x1e\n" +
+	"\n" +
+	"ciphertext\x18\x02 \x01(\tR\n" +
+	"ciphertext\"\xe2\x01\n" +
 	"\x10EntityIdentifier\x12\x91\x01\n" +
 	"\x03urn\x18\x01 \x01(\tB\x7f\xfaB|rz\x10\x012v^urn:supercargo:([a-z0-9-]+:entity:[a-z0-9._-]+(:[a-z0-9._-]+){0,2}|entity:[a-z0-9._-]+:[a-z0-9._-]+(:[a-z0-9._-]+)?)$R\x03urn\x12\x1b\n" +
 	"\x04rank\x18\x02 \x01(\x05B\a\xfaB\x04\x1a\x02 \x00R\x04rank\x12\x1d\n" +
-	"\x05value\x18\x03 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x05value\"\xb3\x01\n" +
+	"\x05value\x18\x03 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x05value\"\xfe\x01\n" +
 	"\x10TokenizeResponse\x12>\n" +
 	"\x06tokens\x18\x01 \x03(\v2&.vault.v1.TokenizeResponse.TokensEntryR\x06tokens\x12$\n" +
-	"\x0eid_search_hash\x18\x02 \x01(\tR\fidSearchHash\x1a9\n" +
+	"\x0eid_search_hash\x18\x02 \x01(\tR\fidSearchHash\x12I\n" +
+	"\x10encrypted_values\x18\x03 \x03(\v2\x1e.vault.v1.EncryptedFieldOutputR\x0fencryptedValues\x1a9\n" +
 	"\vTokensEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x7f\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc3\x01\n" +
 	"\rEntityCascade\x12&\n" +
 	"\n" +
 	"context_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\tcontextId\x12F\n" +
-	"\videntifiers\x18\x02 \x03(\v2\x1a.vault.v1.EntityIdentifierB\b\xfaB\x05\x92\x01\x02\b\x01R\videntifiers\"\x99\x02\n" +
+	"\videntifiers\x18\x02 \x03(\v2\x1a.vault.v1.EntityIdentifierB\b\xfaB\x05\x92\x01\x02\b\x01R\videntifiers\x12B\n" +
+	"\x0eencrypt_fields\x18\x03 \x03(\v2\x1b.vault.v1.EncryptFieldInputR\rencryptFields\"\x99\x02\n" +
 	"\x14BatchTokenizeRequest\x12\xc1\x01\n" +
 	"\x13identity_domain_urn\x18\x01 \x01(\tB\x90\x01\xfaB\x8c\x01r\x89\x01\x10\x012\x84\x01^urn:supercargo:([a-z0-9-]+:(identity_domain|entity):[a-z0-9._-]+(:[a-z0-9._-]+)?|entity:[a-z0-9._-]+:[a-z0-9._-]+(:[a-z0-9._-]+)?)$R\x11identityDomainUrn\x12=\n" +
-	"\bcascades\x18\x02 \x03(\v2\x17.vault.v1.EntityCascadeB\b\xfaB\x05\x92\x01\x02\b\x01R\bcascades\"\xd8\x01\n" +
+	"\bcascades\x18\x02 \x03(\v2\x17.vault.v1.EntityCascadeB\b\xfaB\x05\x92\x01\x02\b\x01R\bcascades\"\xa3\x02\n" +
 	"\x13EntityCascadeResult\x12\x1d\n" +
 	"\n" +
 	"context_id\x18\x01 \x01(\tR\tcontextId\x12A\n" +
 	"\x06tokens\x18\x02 \x03(\v2).vault.v1.EntityCascadeResult.TokensEntryR\x06tokens\x12$\n" +
-	"\x0eid_search_hash\x18\x03 \x01(\tR\fidSearchHash\x1a9\n" +
+	"\x0eid_search_hash\x18\x03 \x01(\tR\fidSearchHash\x12I\n" +
+	"\x10encrypted_values\x18\x04 \x03(\v2\x1e.vault.v1.EncryptedFieldOutputR\x0fencryptedValues\x1a9\n" +
 	"\vTokensEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"P\n" +
@@ -879,50 +1045,56 @@ func file_vault_v1_vault_proto_rawDescGZIP() []byte {
 }
 
 var file_vault_v1_vault_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_vault_v1_vault_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_vault_v1_vault_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_vault_v1_vault_proto_goTypes = []any{
 	(CheckResponse_ServingStatus)(0), // 0: vault.v1.CheckResponse.ServingStatus
 	(*CheckRequest)(nil),             // 1: vault.v1.CheckRequest
 	(*CheckResponse)(nil),            // 2: vault.v1.CheckResponse
 	(*TokenizeRequest)(nil),          // 3: vault.v1.TokenizeRequest
-	(*EntityIdentifier)(nil),         // 4: vault.v1.EntityIdentifier
-	(*TokenizeResponse)(nil),         // 5: vault.v1.TokenizeResponse
-	(*EntityCascade)(nil),            // 6: vault.v1.EntityCascade
-	(*BatchTokenizeRequest)(nil),     // 7: vault.v1.BatchTokenizeRequest
-	(*EntityCascadeResult)(nil),      // 8: vault.v1.EntityCascadeResult
-	(*BatchTokenizeResponse)(nil),    // 9: vault.v1.BatchTokenizeResponse
-	(*DeleteKeysetRequest)(nil),      // 10: vault.v1.DeleteKeysetRequest
-	(*DeleteKeysetResponse)(nil),     // 11: vault.v1.DeleteKeysetResponse
-	(*SearchHashRequest)(nil),        // 12: vault.v1.SearchHashRequest
-	(*SearchHashResponse)(nil),       // 13: vault.v1.SearchHashResponse
-	nil,                              // 14: vault.v1.CheckResponse.ChecksEntry
-	nil,                              // 15: vault.v1.TokenizeResponse.TokensEntry
-	nil,                              // 16: vault.v1.EntityCascadeResult.TokensEntry
+	(*EncryptFieldInput)(nil),        // 4: vault.v1.EncryptFieldInput
+	(*EncryptedFieldOutput)(nil),     // 5: vault.v1.EncryptedFieldOutput
+	(*EntityIdentifier)(nil),         // 6: vault.v1.EntityIdentifier
+	(*TokenizeResponse)(nil),         // 7: vault.v1.TokenizeResponse
+	(*EntityCascade)(nil),            // 8: vault.v1.EntityCascade
+	(*BatchTokenizeRequest)(nil),     // 9: vault.v1.BatchTokenizeRequest
+	(*EntityCascadeResult)(nil),      // 10: vault.v1.EntityCascadeResult
+	(*BatchTokenizeResponse)(nil),    // 11: vault.v1.BatchTokenizeResponse
+	(*DeleteKeysetRequest)(nil),      // 12: vault.v1.DeleteKeysetRequest
+	(*DeleteKeysetResponse)(nil),     // 13: vault.v1.DeleteKeysetResponse
+	(*SearchHashRequest)(nil),        // 14: vault.v1.SearchHashRequest
+	(*SearchHashResponse)(nil),       // 15: vault.v1.SearchHashResponse
+	nil,                              // 16: vault.v1.CheckResponse.ChecksEntry
+	nil,                              // 17: vault.v1.TokenizeResponse.TokensEntry
+	nil,                              // 18: vault.v1.EntityCascadeResult.TokensEntry
 }
 var file_vault_v1_vault_proto_depIdxs = []int32{
 	0,  // 0: vault.v1.CheckResponse.status:type_name -> vault.v1.CheckResponse.ServingStatus
-	14, // 1: vault.v1.CheckResponse.checks:type_name -> vault.v1.CheckResponse.ChecksEntry
-	4,  // 2: vault.v1.TokenizeRequest.cascade:type_name -> vault.v1.EntityIdentifier
-	15, // 3: vault.v1.TokenizeResponse.tokens:type_name -> vault.v1.TokenizeResponse.TokensEntry
-	4,  // 4: vault.v1.EntityCascade.identifiers:type_name -> vault.v1.EntityIdentifier
-	6,  // 5: vault.v1.BatchTokenizeRequest.cascades:type_name -> vault.v1.EntityCascade
-	16, // 6: vault.v1.EntityCascadeResult.tokens:type_name -> vault.v1.EntityCascadeResult.TokensEntry
-	8,  // 7: vault.v1.BatchTokenizeResponse.results:type_name -> vault.v1.EntityCascadeResult
-	1,  // 8: vault.v1.VaultService.Check:input_type -> vault.v1.CheckRequest
-	3,  // 9: vault.v1.VaultService.Tokenize:input_type -> vault.v1.TokenizeRequest
-	7,  // 10: vault.v1.VaultService.BatchTokenize:input_type -> vault.v1.BatchTokenizeRequest
-	10, // 11: vault.v1.VaultService.DeleteKeyset:input_type -> vault.v1.DeleteKeysetRequest
-	12, // 12: vault.v1.VaultService.SearchHash:input_type -> vault.v1.SearchHashRequest
-	2,  // 13: vault.v1.VaultService.Check:output_type -> vault.v1.CheckResponse
-	5,  // 14: vault.v1.VaultService.Tokenize:output_type -> vault.v1.TokenizeResponse
-	9,  // 15: vault.v1.VaultService.BatchTokenize:output_type -> vault.v1.BatchTokenizeResponse
-	11, // 16: vault.v1.VaultService.DeleteKeyset:output_type -> vault.v1.DeleteKeysetResponse
-	13, // 17: vault.v1.VaultService.SearchHash:output_type -> vault.v1.SearchHashResponse
-	13, // [13:18] is the sub-list for method output_type
-	8,  // [8:13] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	16, // 1: vault.v1.CheckResponse.checks:type_name -> vault.v1.CheckResponse.ChecksEntry
+	6,  // 2: vault.v1.TokenizeRequest.cascade:type_name -> vault.v1.EntityIdentifier
+	4,  // 3: vault.v1.TokenizeRequest.encrypt_fields:type_name -> vault.v1.EncryptFieldInput
+	17, // 4: vault.v1.TokenizeResponse.tokens:type_name -> vault.v1.TokenizeResponse.TokensEntry
+	5,  // 5: vault.v1.TokenizeResponse.encrypted_values:type_name -> vault.v1.EncryptedFieldOutput
+	6,  // 6: vault.v1.EntityCascade.identifiers:type_name -> vault.v1.EntityIdentifier
+	4,  // 7: vault.v1.EntityCascade.encrypt_fields:type_name -> vault.v1.EncryptFieldInput
+	8,  // 8: vault.v1.BatchTokenizeRequest.cascades:type_name -> vault.v1.EntityCascade
+	18, // 9: vault.v1.EntityCascadeResult.tokens:type_name -> vault.v1.EntityCascadeResult.TokensEntry
+	5,  // 10: vault.v1.EntityCascadeResult.encrypted_values:type_name -> vault.v1.EncryptedFieldOutput
+	10, // 11: vault.v1.BatchTokenizeResponse.results:type_name -> vault.v1.EntityCascadeResult
+	1,  // 12: vault.v1.VaultService.Check:input_type -> vault.v1.CheckRequest
+	3,  // 13: vault.v1.VaultService.Tokenize:input_type -> vault.v1.TokenizeRequest
+	9,  // 14: vault.v1.VaultService.BatchTokenize:input_type -> vault.v1.BatchTokenizeRequest
+	12, // 15: vault.v1.VaultService.DeleteKeyset:input_type -> vault.v1.DeleteKeysetRequest
+	14, // 16: vault.v1.VaultService.SearchHash:input_type -> vault.v1.SearchHashRequest
+	2,  // 17: vault.v1.VaultService.Check:output_type -> vault.v1.CheckResponse
+	7,  // 18: vault.v1.VaultService.Tokenize:output_type -> vault.v1.TokenizeResponse
+	11, // 19: vault.v1.VaultService.BatchTokenize:output_type -> vault.v1.BatchTokenizeResponse
+	13, // 20: vault.v1.VaultService.DeleteKeyset:output_type -> vault.v1.DeleteKeysetResponse
+	15, // 21: vault.v1.VaultService.SearchHash:output_type -> vault.v1.SearchHashResponse
+	17, // [17:22] is the sub-list for method output_type
+	12, // [12:17] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_vault_v1_vault_proto_init() }
@@ -936,7 +1108,7 @@ func file_vault_v1_vault_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vault_v1_vault_proto_rawDesc), len(file_vault_v1_vault_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   16,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
