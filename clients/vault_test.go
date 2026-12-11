@@ -624,8 +624,8 @@ func startSubcutaneousVaultServer(t *testing.T, srv *mockVaultServer, expectedTo
 
 func TestVaultClient_Subcutaneous_DualAuthAndRedaction(t *testing.T) {
 	t.Parallel()
-	const validSecret = "super-valid-vault-token-905"
-	const invalidSecret = "bad-vault-secret-905"
+	const validAuthFixture = "super-valid-vault-token-905"
+	const invalidAuthFixture = "bad-vault-token-905"
 
 	t.Run("authenticated multi-identifier cascade with canonical 64-char hex HMAC tokens succeeds", func(t *testing.T) {
 		t.Parallel()
@@ -649,12 +649,12 @@ func TestVaultClient_Subcutaneous_DualAuthAndRedaction(t *testing.T) {
 				},
 			},
 		}
-		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
 
 		client, err := clients.NewVaultClient(
 			"bufnet",
 			clients.WithGRPCConn(conn),
-			clients.WithToken(validSecret),
+			clients.WithToken(validAuthFixture),
 			clients.WithMaxRetries(3),
 			clients.WithRetryDelay(5*time.Millisecond),
 		)
@@ -684,12 +684,12 @@ func TestVaultClient_Subcutaneous_DualAuthAndRedaction(t *testing.T) {
 	t.Run("unauthenticated request fails closed in 1 call and redacts Bearer secret", func(t *testing.T) {
 		t.Parallel()
 		mockSrv := &mockVaultServer{}
-		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
 
 		client, err := clients.NewVaultClient(
 			"bufnet",
 			clients.WithGRPCConn(conn),
-			clients.WithToken(invalidSecret),
+			clients.WithToken(invalidAuthFixture),
 			clients.WithMaxRetries(3),
 			clients.WithRetryDelay(5*time.Millisecond),
 		)
@@ -714,16 +714,16 @@ func TestVaultClient_Subcutaneous_DualAuthAndRedaction(t *testing.T) {
 		assert.Equal(t, int32(1), interceptorCalls.Load(), "codes.Unauthenticated must not be retried")
 		assert.Equal(t, int32(0), mockSrv.batchCalls.Load())
 		assert.Contains(t, err.Error(), "Bearer [REDACTED]")
-		assert.NotContains(t, err.Error(), invalidSecret)
+		assert.NotContains(t, err.Error(), invalidAuthFixture)
 		for unwrapped := err; unwrapped != nil; unwrapped = errors.Unwrap(unwrapped) {
-			assert.NotContains(t, unwrapped.Error(), invalidSecret)
+			assert.NotContains(t, unwrapped.Error(), invalidAuthFixture)
 		}
 	})
 
 	t.Run("missing auth metadata fails closed with codes.Unauthenticated in 1 call", func(t *testing.T) {
 		t.Parallel()
 		mockSrv := &mockVaultServer{}
-		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
 
 		client, err := clients.NewVaultClient(
 			"bufnet",
@@ -754,15 +754,15 @@ func TestVaultClient_Subcutaneous_DualAuthAndRedaction(t *testing.T) {
 
 	t.Run("tokenProvider error redacts Bearer secret and preserves context sentinel without leaking secret in %w chain", func(t *testing.T) {
 		t.Parallel()
-		const providerSecret = "provider-leak-secret-905"
+		const providerAuthFixture = "provider-leak-fixture-905"
 		mockSrv := &mockVaultServer{}
-		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
 
 		client, err := clients.NewVaultClient(
 			"bufnet",
 			clients.WithGRPCConn(conn),
 			clients.WithTokenProvider(func(ctx context.Context) (string, error) {
-				return "", fmt.Errorf("oauth refresh failed for Bearer %s: %w", providerSecret, context.DeadlineExceeded)
+				return "", fmt.Errorf("oauth refresh failed for Bearer %s: %w", providerAuthFixture, context.DeadlineExceeded)
 			}),
 		)
 		require.NoError(t, err)
@@ -783,16 +783,16 @@ func TestVaultClient_Subcutaneous_DualAuthAndRedaction(t *testing.T) {
 		assert.Equal(t, int32(0), interceptorCalls.Load())
 		assert.True(t, errors.Is(err, context.DeadlineExceeded), "expected context.DeadlineExceeded to be preserved")
 		assert.Contains(t, err.Error(), "Bearer [REDACTED]")
-		assert.NotContains(t, err.Error(), providerSecret)
+		assert.NotContains(t, err.Error(), providerAuthFixture)
 		for unwrapped := err; unwrapped != nil; unwrapped = errors.Unwrap(unwrapped) {
-			assert.NotContains(t, unwrapped.Error(), providerSecret)
+			assert.NotContains(t, unwrapped.Error(), providerAuthFixture)
 		}
 	})
 }
 
 func TestVaultClient_Subcutaneous_PerIdentifierFailClosed(t *testing.T) {
 	t.Parallel()
-	const validSecret = "valid-vault-token-905"
+	const validAuthFixture = "valid-vault-token-905"
 
 	tests := []struct {
 		name           string
@@ -1024,12 +1024,12 @@ func TestVaultClient_Subcutaneous_PerIdentifierFailClosed(t *testing.T) {
 					},
 				},
 			}
-			conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+			conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
 
 			client, err := clients.NewVaultClient(
 				"bufnet",
 				clients.WithGRPCConn(conn),
-				clients.WithToken(validSecret),
+				clients.WithToken(validAuthFixture),
 				clients.WithMaxRetries(3),
 				clients.WithRetryDelay(5*time.Millisecond),
 			)
@@ -1486,19 +1486,19 @@ func TestVaultClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing.T
 
 func TestVaultClient_Subcutaneous_TokenizeAndBatchEncryptFields(t *testing.T) {
 	t.Parallel()
-	const validSecret = "valid-vault-token-1640"
-	const invalidSecret = "bad-vault-secret-1640"
+	const validAuthFixture = "valid-vault-token-1640"
+	const invalidAuthFixture = "bad-vault-token-1640"
 	const domainURN = "urn:supercargo:hub:identity_domain:default"
 
 	t.Run("Tokenize with EncryptFields succeeds and maps EncryptedValues by Key", func(t *testing.T) {
 		t.Parallel()
 		mockSrv := &mockVaultServer{}
-		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
 
 		client, err := clients.NewVaultClient(
 			"bufnet",
 			clients.WithGRPCConn(conn),
-			clients.WithToken(validSecret),
+			clients.WithToken(validAuthFixture),
 			clients.WithMaxRetries(3),
 			clients.WithRetryDelay(5*time.Millisecond),
 		)
@@ -1539,12 +1539,12 @@ func TestVaultClient_Subcutaneous_TokenizeAndBatchEncryptFields(t *testing.T) {
 	t.Run("BatchTokenize with EncryptFields returns validated EncryptedValues via EncryptedValuesMap", func(t *testing.T) {
 		t.Parallel()
 		mockSrv := &mockVaultServer{}
-		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
 
 		client, err := clients.NewVaultClient(
 			"bufnet",
 			clients.WithGRPCConn(conn),
-			clients.WithToken(validSecret),
+			clients.WithToken(validAuthFixture),
 			clients.WithMaxRetries(3),
 			clients.WithRetryDelay(5*time.Millisecond),
 		)
@@ -1580,12 +1580,12 @@ func TestVaultClient_Subcutaneous_TokenizeAndBatchEncryptFields(t *testing.T) {
 	t.Run("backwards compatible empty EncryptFields for Tokenize and BatchTokenize", func(t *testing.T) {
 		t.Parallel()
 		mockSrv := &mockVaultServer{}
-		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
 
 		client, err := clients.NewVaultClient(
 			"bufnet",
 			clients.WithGRPCConn(conn),
-			clients.WithToken(validSecret),
+			clients.WithToken(validAuthFixture),
 		)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = client.Close() })
@@ -1618,12 +1618,12 @@ func TestVaultClient_Subcutaneous_TokenizeAndBatchEncryptFields(t *testing.T) {
 	t.Run("Tokenize dual-assertion auth fails closed in 1 interceptor call with Bearer redacted", func(t *testing.T) {
 		t.Parallel()
 		mockSrv := &mockVaultServer{}
-		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
 
 		client, err := clients.NewVaultClient(
 			"bufnet",
 			clients.WithGRPCConn(conn),
-			clients.WithToken(invalidSecret),
+			clients.WithToken(invalidAuthFixture),
 			clients.WithMaxRetries(3),
 			clients.WithRetryDelay(5*time.Millisecond),
 		)
@@ -1647,14 +1647,14 @@ func TestVaultClient_Subcutaneous_TokenizeAndBatchEncryptFields(t *testing.T) {
 		assert.Equal(t, int32(1), interceptorCalls.Load())
 		assert.Equal(t, int32(0), mockSrv.tokenizeCalls.Load())
 		assert.Contains(t, err.Error(), "Bearer [REDACTED]")
-		assert.NotContains(t, err.Error(), invalidSecret)
+		assert.NotContains(t, err.Error(), invalidAuthFixture)
 		assert.NotContains(t, err.Error(), "Alice Secret")
 	})
 
 	t.Run("Tokenize missing auth metadata fails closed with codes.Unauthenticated in 1 call", func(t *testing.T) {
 		t.Parallel()
 		mockSrv := &mockVaultServer{}
-		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
 
 		client, err := clients.NewVaultClient(
 			"bufnet",
@@ -1682,19 +1682,19 @@ func TestVaultClient_Subcutaneous_TokenizeAndBatchEncryptFields(t *testing.T) {
 
 func TestVaultClient_Subcutaneous_EncryptedValuesFailClosed(t *testing.T) {
 	t.Parallel()
-	const validSecret = "valid-vault-token-1640-s2"
+	const validAuthFixture = "valid-vault-token-1640-s2"
 	const domainURN = "urn:supercargo:hub:identity_domain:default"
 	validCipher := "enc:v1:" + base64.StdEncoding.EncodeToString([]byte("tink-aead-ciphertext-bytes"))
 
 	t.Run("scalar repeated canonical zero-value and UTF-8 strings succeed", func(t *testing.T) {
 		t.Parallel()
 		mockSrv := &mockVaultServer{}
-		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
 
 		client, err := clients.NewVaultClient(
 			"bufnet",
 			clients.WithGRPCConn(conn),
-			clients.WithToken(validSecret),
+			clients.WithToken(validAuthFixture),
 			clients.WithChunkSize(2),
 			clients.WithMaxRetries(3),
 			clients.WithRetryDelay(5*time.Millisecond),
@@ -1844,12 +1844,12 @@ func TestVaultClient_Subcutaneous_EncryptedValuesFailClosed(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				t.Parallel()
 				mockSrv := &mockVaultServer{}
-				conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+				conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
 
 				client, err := clients.NewVaultClient(
 					"bufnet",
 					clients.WithGRPCConn(conn),
-					clients.WithToken(validSecret),
+					clients.WithToken(validAuthFixture),
 					clients.WithChunkSize(1),
 					clients.WithMaxRetries(3),
 				)
@@ -2080,12 +2080,12 @@ func TestVaultClient_Subcutaneous_EncryptedValuesFailClosed(t *testing.T) {
 						}, nil
 					},
 				}
-				conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+				conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
 
 				client, err := clients.NewVaultClient(
 					"bufnet",
 					clients.WithGRPCConn(conn),
-					clients.WithToken(validSecret),
+					clients.WithToken(validAuthFixture),
 					clients.WithMaxRetries(3),
 					clients.WithRetryDelay(5*time.Millisecond),
 				)
@@ -2163,12 +2163,12 @@ func TestVaultClient_Subcutaneous_EncryptedValuesFailClosed(t *testing.T) {
 				}, nil
 			},
 		}
-		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
 
 		client, err := clients.NewVaultClient(
 			"bufnet",
 			clients.WithGRPCConn(conn),
-			clients.WithToken(validSecret),
+			clients.WithToken(validAuthFixture),
 			clients.WithChunkSize(1),
 			clients.WithMaxRetries(3),
 			clients.WithRetryDelay(5*time.Millisecond),
@@ -2194,7 +2194,7 @@ func TestVaultClient_Subcutaneous_EncryptedValuesFailClosed(t *testing.T) {
 
 func TestVaultClient_Subcutaneous_EncryptScrubbing(t *testing.T) {
 	t.Parallel()
-	const validSecret = "valid-vault-token-scrub-1640"
+	const validAuthFixture = "valid-vault-token-scrub-1640"
 	const sensitivePlaintext = "SuperSecretPlaintext-1640"
 	const sensitiveIdent = "pii-alice-1640@example.com"
 	syntheticJWT := "eyJ" + "hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9" + "." + "eyJzdWIiOiJ1c2VyLTE2NDAifQ" + "." + "sig1234567890abcdef"
@@ -2225,7 +2225,7 @@ func TestVaultClient_Subcutaneous_EncryptScrubbing(t *testing.T) {
 					sensitivePlaintext,
 					sensitiveIdent,
 					syntheticJWT,
-					testBearer(validSecret),
+					testBearer(validAuthFixture),
 				)
 			},
 			customBatchTokenize: func(ctx context.Context, req *vaultv1.BatchTokenizeRequest) (*vaultv1.BatchTokenizeResponse, error) {
@@ -2235,16 +2235,16 @@ func TestVaultClient_Subcutaneous_EncryptScrubbing(t *testing.T) {
 					sensitivePlaintext,
 					sensitiveIdent,
 					syntheticJWT,
-					testBearer(validSecret),
+					testBearer(validAuthFixture),
 				)
 			},
 		}
-		conn, _ := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+		conn, _ := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
 
 		client, err := clients.NewVaultClient(
 			"bufnet",
 			clients.WithGRPCConn(conn),
-			clients.WithToken(validSecret),
+			clients.WithToken(validAuthFixture),
 			clients.WithMaxRetries(2),
 			clients.WithRetryDelay(1*time.Millisecond),
 		)
@@ -2258,7 +2258,7 @@ func TestVaultClient_Subcutaneous_EncryptScrubbing(t *testing.T) {
 			[]*vaultv1.EntityIdentifier{{Urn: "urn:supercargo:hub:entity:email", Value: sensitiveIdent}},
 			clients.EncryptFieldInput{Key: "notes", AADField: "notes", Plaintext: sensitivePlaintext},
 		)
-		assertCleanErrorChain(t, err, sensitivePlaintext, sensitiveIdent, syntheticJWT, validSecret)
+		assertCleanErrorChain(t, err, sensitivePlaintext, sensitiveIdent, syntheticJWT, validAuthFixture)
 		assert.Equal(t, codes.Unavailable, status.Code(err))
 		assert.Contains(t, err.Error(), "Bearer [REDACTED]")
 
@@ -2269,7 +2269,7 @@ func TestVaultClient_Subcutaneous_EncryptScrubbing(t *testing.T) {
 				EncryptFields: []*vaultv1.EncryptFieldInput{{Key: "notes", AadField: "notes", Plaintext: sensitivePlaintext}},
 			},
 		})
-		assertCleanErrorChain(t, err, sensitivePlaintext, sensitiveIdent, syntheticJWT, validSecret)
+		assertCleanErrorChain(t, err, sensitivePlaintext, sensitiveIdent, syntheticJWT, validAuthFixture)
 		assert.Equal(t, codes.InvalidArgument, status.Code(err))
 		assert.Contains(t, err.Error(), "Bearer [REDACTED]")
 	})
@@ -2278,7 +2278,7 @@ func TestVaultClient_Subcutaneous_EncryptScrubbing(t *testing.T) {
 		t.Parallel()
 		const providerLeak = "provider-leak-secret-1640"
 		mockSrv := &mockVaultServer{}
-		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
 
 		client, err := clients.NewVaultClient(
 			"bufnet",
@@ -2322,12 +2322,12 @@ func TestVaultClient_Subcutaneous_EncryptScrubbing(t *testing.T) {
 				}, nil
 			},
 		}
-		conn, _ := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+		conn, _ := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
 
 		client, err := clients.NewVaultClient(
 			"bufnet",
 			clients.WithGRPCConn(conn),
-			clients.WithToken(validSecret),
+			clients.WithToken(validAuthFixture),
 		)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = client.Close() })
@@ -2347,7 +2347,7 @@ func TestVaultClient_Subcutaneous_EncryptScrubbing(t *testing.T) {
 			[]*vaultv1.EntityIdentifier{{Urn: "urn:supercargo:hub:entity:email", Value: sensitiveIdent}},
 			clients.EncryptFieldInput{Key: "notes", AADField: "notes", Plaintext: "xyz"},
 		)
-		assertCleanErrorChain(t, err, "xyz", sensitiveIdent, syntheticJWT, validSecret)
+		assertCleanErrorChain(t, err, "xyz", sensitiveIdent, syntheticJWT, validAuthFixture)
 		assert.True(t, errors.Is(err, clients.ErrSystemUnavailable))
 	})
 }
