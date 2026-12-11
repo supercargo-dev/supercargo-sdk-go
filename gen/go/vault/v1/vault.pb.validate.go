@@ -329,6 +329,40 @@ func (m *TokenizeRequest) validate(all bool) error {
 
 	}
 
+	for idx, item := range m.GetEncryptFields() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, TokenizeRequestValidationError{
+						field:  fmt.Sprintf("EncryptFields[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, TokenizeRequestValidationError{
+						field:  fmt.Sprintf("EncryptFields[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return TokenizeRequestValidationError{
+					field:  fmt.Sprintf("EncryptFields[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
 	if len(errors) > 0 {
 		return TokenizeRequestMultiError(errors)
 	}
@@ -408,6 +442,220 @@ var _ interface {
 } = TokenizeRequestValidationError{}
 
 var _TokenizeRequest_IdentityDomainUrn_Pattern = regexp.MustCompile("^urn:supercargo:([a-z0-9-]+:(identity_domain|entity):[a-z0-9._-]+(:[a-z0-9._-]+)?|entity:[a-z0-9._-]+:[a-z0-9._-]+(:[a-z0-9._-]+)?)$")
+
+// Validate checks the field values on EncryptFieldInput with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *EncryptFieldInput) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on EncryptFieldInput with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// EncryptFieldInputMultiError, or nil if none found.
+func (m *EncryptFieldInput) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *EncryptFieldInput) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Key
+
+	// no validation rules for AadField
+
+	// no validation rules for Plaintext
+
+	if len(errors) > 0 {
+		return EncryptFieldInputMultiError(errors)
+	}
+
+	return nil
+}
+
+// EncryptFieldInputMultiError is an error wrapping multiple validation errors
+// returned by EncryptFieldInput.ValidateAll() if the designated constraints
+// aren't met.
+type EncryptFieldInputMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m EncryptFieldInputMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m EncryptFieldInputMultiError) AllErrors() []error { return m }
+
+// EncryptFieldInputValidationError is the validation error returned by
+// EncryptFieldInput.Validate if the designated constraints aren't met.
+type EncryptFieldInputValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e EncryptFieldInputValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e EncryptFieldInputValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e EncryptFieldInputValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e EncryptFieldInputValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e EncryptFieldInputValidationError) ErrorName() string {
+	return "EncryptFieldInputValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e EncryptFieldInputValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sEncryptFieldInput.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = EncryptFieldInputValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = EncryptFieldInputValidationError{}
+
+// Validate checks the field values on EncryptedFieldOutput with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *EncryptedFieldOutput) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on EncryptedFieldOutput with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// EncryptedFieldOutputMultiError, or nil if none found.
+func (m *EncryptedFieldOutput) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *EncryptedFieldOutput) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Key
+
+	// no validation rules for Ciphertext
+
+	if len(errors) > 0 {
+		return EncryptedFieldOutputMultiError(errors)
+	}
+
+	return nil
+}
+
+// EncryptedFieldOutputMultiError is an error wrapping multiple validation
+// errors returned by EncryptedFieldOutput.ValidateAll() if the designated
+// constraints aren't met.
+type EncryptedFieldOutputMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m EncryptedFieldOutputMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m EncryptedFieldOutputMultiError) AllErrors() []error { return m }
+
+// EncryptedFieldOutputValidationError is the validation error returned by
+// EncryptedFieldOutput.Validate if the designated constraints aren't met.
+type EncryptedFieldOutputValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e EncryptedFieldOutputValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e EncryptedFieldOutputValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e EncryptedFieldOutputValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e EncryptedFieldOutputValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e EncryptedFieldOutputValidationError) ErrorName() string {
+	return "EncryptedFieldOutputValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e EncryptedFieldOutputValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sEncryptedFieldOutput.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = EncryptedFieldOutputValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = EncryptedFieldOutputValidationError{}
 
 // Validate checks the field values on EntityIdentifier with the rules defined
 // in the proto definition for this message. If any rules are violated, the
@@ -581,6 +829,40 @@ func (m *TokenizeResponse) validate(all bool) error {
 
 	// no validation rules for IdSearchHash
 
+	for idx, item := range m.GetEncryptedValues() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, TokenizeResponseValidationError{
+						field:  fmt.Sprintf("EncryptedValues[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, TokenizeResponseValidationError{
+						field:  fmt.Sprintf("EncryptedValues[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return TokenizeResponseValidationError{
+					field:  fmt.Sprintf("EncryptedValues[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
 	if len(errors) > 0 {
 		return TokenizeResponseMultiError(errors)
 	}
@@ -729,6 +1011,40 @@ func (m *EntityCascade) validate(all bool) error {
 			if err := v.Validate(); err != nil {
 				return EntityCascadeValidationError{
 					field:  fmt.Sprintf("Identifiers[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	for idx, item := range m.GetEncryptFields() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, EntityCascadeValidationError{
+						field:  fmt.Sprintf("EncryptFields[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, EntityCascadeValidationError{
+						field:  fmt.Sprintf("EncryptFields[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return EntityCascadeValidationError{
+					field:  fmt.Sprintf("EncryptFields[%v]", idx),
 					reason: "embedded message failed validation",
 					cause:  err,
 				}
@@ -1013,6 +1329,40 @@ func (m *EntityCascadeResult) validate(all bool) error {
 	// no validation rules for Tokens
 
 	// no validation rules for IdSearchHash
+
+	for idx, item := range m.GetEncryptedValues() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, EntityCascadeResultValidationError{
+						field:  fmt.Sprintf("EncryptedValues[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, EntityCascadeResultValidationError{
+						field:  fmt.Sprintf("EncryptedValues[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return EntityCascadeResultValidationError{
+					field:  fmt.Sprintf("EncryptedValues[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
 
 	if len(errors) > 0 {
 		return EntityCascadeResultMultiError(errors)

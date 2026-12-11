@@ -297,6 +297,124 @@ func (BacklinkStatus) EnumDescriptor() ([]byte, []int) {
 	return file_hub_v1_health_proto_rawDescGZIP(), []int{4}
 }
 
+// AnomalyClassification categorizes operator or agent feedback verdicts on an anomaly or asset.
+type AnomalyClassification int32
+
+const (
+	AnomalyClassification_ANOMALY_CLASSIFICATION_UNSPECIFIED    AnomalyClassification = 0
+	AnomalyClassification_ANOMALY_CLASSIFICATION_TRUE_INCIDENT  AnomalyClassification = 1
+	AnomalyClassification_ANOMALY_CLASSIFICATION_EXPECTED_EVENT AnomalyClassification = 2
+	AnomalyClassification_ANOMALY_CLASSIFICATION_FALSE_ALARM    AnomalyClassification = 3
+)
+
+// Enum value maps for AnomalyClassification.
+var (
+	AnomalyClassification_name = map[int32]string{
+		0: "ANOMALY_CLASSIFICATION_UNSPECIFIED",
+		1: "ANOMALY_CLASSIFICATION_TRUE_INCIDENT",
+		2: "ANOMALY_CLASSIFICATION_EXPECTED_EVENT",
+		3: "ANOMALY_CLASSIFICATION_FALSE_ALARM",
+	}
+	AnomalyClassification_value = map[string]int32{
+		"ANOMALY_CLASSIFICATION_UNSPECIFIED":    0,
+		"ANOMALY_CLASSIFICATION_TRUE_INCIDENT":  1,
+		"ANOMALY_CLASSIFICATION_EXPECTED_EVENT": 2,
+		"ANOMALY_CLASSIFICATION_FALSE_ALARM":    3,
+	}
+)
+
+func (x AnomalyClassification) Enum() *AnomalyClassification {
+	p := new(AnomalyClassification)
+	*p = x
+	return p
+}
+
+func (x AnomalyClassification) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AnomalyClassification) Descriptor() protoreflect.EnumDescriptor {
+	return file_hub_v1_health_proto_enumTypes[5].Descriptor()
+}
+
+func (AnomalyClassification) Type() protoreflect.EnumType {
+	return &file_hub_v1_health_proto_enumTypes[5]
+}
+
+func (x AnomalyClassification) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AnomalyClassification.Descriptor instead.
+func (AnomalyClassification) EnumDescriptor() ([]byte, []int) {
+	return file_hub_v1_health_proto_rawDescGZIP(), []int{5}
+}
+
+// AnomalyRootCauseCategory classifies the underlying root cause for an anomaly verdict.
+type AnomalyRootCauseCategory int32
+
+const (
+	AnomalyRootCauseCategory_ANOMALY_ROOT_CAUSE_CATEGORY_UNSPECIFIED    AnomalyRootCauseCategory = 0
+	AnomalyRootCauseCategory_ANOMALY_ROOT_CAUSE_CATEGORY_FILTER_BUG     AnomalyRootCauseCategory = 1
+	AnomalyRootCauseCategory_ANOMALY_ROOT_CAUSE_CATEGORY_UPSTREAM_STALL AnomalyRootCauseCategory = 2
+	AnomalyRootCauseCategory_ANOMALY_ROOT_CAUSE_CATEGORY_BACKFILL       AnomalyRootCauseCategory = 3
+	AnomalyRootCauseCategory_ANOMALY_ROOT_CAUSE_CATEGORY_HOLIDAY_PROMO  AnomalyRootCauseCategory = 4
+	AnomalyRootCauseCategory_ANOMALY_ROOT_CAUSE_CATEGORY_SAAS_DRIFT     AnomalyRootCauseCategory = 5
+	AnomalyRootCauseCategory_ANOMALY_ROOT_CAUSE_CATEGORY_SCHEMA_CHANGE  AnomalyRootCauseCategory = 6
+	AnomalyRootCauseCategory_ANOMALY_ROOT_CAUSE_CATEGORY_NOISE          AnomalyRootCauseCategory = 7
+)
+
+// Enum value maps for AnomalyRootCauseCategory.
+var (
+	AnomalyRootCauseCategory_name = map[int32]string{
+		0: "ANOMALY_ROOT_CAUSE_CATEGORY_UNSPECIFIED",
+		1: "ANOMALY_ROOT_CAUSE_CATEGORY_FILTER_BUG",
+		2: "ANOMALY_ROOT_CAUSE_CATEGORY_UPSTREAM_STALL",
+		3: "ANOMALY_ROOT_CAUSE_CATEGORY_BACKFILL",
+		4: "ANOMALY_ROOT_CAUSE_CATEGORY_HOLIDAY_PROMO",
+		5: "ANOMALY_ROOT_CAUSE_CATEGORY_SAAS_DRIFT",
+		6: "ANOMALY_ROOT_CAUSE_CATEGORY_SCHEMA_CHANGE",
+		7: "ANOMALY_ROOT_CAUSE_CATEGORY_NOISE",
+	}
+	AnomalyRootCauseCategory_value = map[string]int32{
+		"ANOMALY_ROOT_CAUSE_CATEGORY_UNSPECIFIED":    0,
+		"ANOMALY_ROOT_CAUSE_CATEGORY_FILTER_BUG":     1,
+		"ANOMALY_ROOT_CAUSE_CATEGORY_UPSTREAM_STALL": 2,
+		"ANOMALY_ROOT_CAUSE_CATEGORY_BACKFILL":       3,
+		"ANOMALY_ROOT_CAUSE_CATEGORY_HOLIDAY_PROMO":  4,
+		"ANOMALY_ROOT_CAUSE_CATEGORY_SAAS_DRIFT":     5,
+		"ANOMALY_ROOT_CAUSE_CATEGORY_SCHEMA_CHANGE":  6,
+		"ANOMALY_ROOT_CAUSE_CATEGORY_NOISE":          7,
+	}
+)
+
+func (x AnomalyRootCauseCategory) Enum() *AnomalyRootCauseCategory {
+	p := new(AnomalyRootCauseCategory)
+	*p = x
+	return p
+}
+
+func (x AnomalyRootCauseCategory) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AnomalyRootCauseCategory) Descriptor() protoreflect.EnumDescriptor {
+	return file_hub_v1_health_proto_enumTypes[6].Descriptor()
+}
+
+func (AnomalyRootCauseCategory) Type() protoreflect.EnumType {
+	return &file_hub_v1_health_proto_enumTypes[6]
+}
+
+func (x AnomalyRootCauseCategory) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AnomalyRootCauseCategory.Descriptor instead.
+func (AnomalyRootCauseCategory) EnumDescriptor() ([]byte, []int) {
+	return file_hub_v1_health_proto_rawDescGZIP(), []int{6}
+}
+
 // HealthTransitionEvent captures state changes in asset health for mesh propagation and auditing.
 type HealthTransitionEvent struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1270,6 +1388,219 @@ func (x *TrafficLight) GetRecentIncidents() []*AssetIncident {
 	return nil
 }
 
+// AnomalyFeedback records a structured verdict, response latencies, and guardrail adjustments.
+type AnomalyFeedback struct {
+	state               protoimpl.MessageState   `protogen:"open.v1"`
+	FeedbackId          string                   `protobuf:"bytes,1,opt,name=feedback_id,json=feedbackId,proto3" json:"feedback_id,omitempty"`
+	IncidentId          string                   `protobuf:"bytes,2,opt,name=incident_id,json=incidentId,proto3" json:"incident_id,omitempty"`
+	AssetUrn            string                   `protobuf:"bytes,3,opt,name=asset_urn,json=assetUrn,proto3" json:"asset_urn,omitempty"`
+	ProductUrn          string                   `protobuf:"bytes,4,opt,name=product_urn,json=productUrn,proto3" json:"product_urn,omitempty"`
+	FieldName           string                   `protobuf:"bytes,5,opt,name=field_name,json=fieldName,proto3" json:"field_name,omitempty"`
+	StatType            string                   `protobuf:"bytes,6,opt,name=stat_type,json=statType,proto3" json:"stat_type,omitempty"`
+	Grain               string                   `protobuf:"bytes,7,opt,name=grain,proto3" json:"grain,omitempty"`
+	Classification      AnomalyClassification    `protobuf:"varint,8,opt,name=classification,proto3,enum=hub.v1.AnomalyClassification" json:"classification,omitempty"`
+	RootCauseCategory   AnomalyRootCauseCategory `protobuf:"varint,9,opt,name=root_cause_category,json=rootCauseCategory,proto3,enum=hub.v1.AnomalyRootCauseCategory" json:"root_cause_category,omitempty"`
+	Reason              string                   `protobuf:"bytes,10,opt,name=reason,proto3" json:"reason,omitempty"`
+	Actor               string                   `protobuf:"bytes,11,opt,name=actor,proto3" json:"actor,omitempty"`
+	Source              string                   `protobuf:"bytes,12,opt,name=source,proto3" json:"source,omitempty"`
+	LinkedSnapshotId    string                   `protobuf:"bytes,13,opt,name=linked_snapshot_id,json=linkedSnapshotId,proto3" json:"linked_snapshot_id,omitempty"`
+	WindowStart         *timestamppb.Timestamp   `protobuf:"bytes,14,opt,name=window_start,json=windowStart,proto3" json:"window_start,omitempty"`
+	WindowEnd           *timestamppb.Timestamp   `protobuf:"bytes,15,opt,name=window_end,json=windowEnd,proto3" json:"window_end,omitempty"`
+	TimeToAckSec        int64                    `protobuf:"varint,16,opt,name=time_to_ack_sec,json=timeToAckSec,proto3" json:"time_to_ack_sec,omitempty"`
+	MttrSec             int64                    `protobuf:"varint,17,opt,name=mttr_sec,json=mttrSec,proto3" json:"mttr_sec,omitempty"`
+	ThresholdBefore     *float64                 `protobuf:"fixed64,18,opt,name=threshold_before,json=thresholdBefore,proto3,oneof" json:"threshold_before,omitempty"`
+	ThresholdAfter      *float64                 `protobuf:"fixed64,19,opt,name=threshold_after,json=thresholdAfter,proto3,oneof" json:"threshold_after,omitempty"`
+	MinRelDeltaPctAfter *float64                 `protobuf:"fixed64,20,opt,name=min_rel_delta_pct_after,json=minRelDeltaPctAfter,proto3,oneof" json:"min_rel_delta_pct_after,omitempty"`
+	FalseAlarmCount     int32                    `protobuf:"varint,21,opt,name=false_alarm_count,json=falseAlarmCount,proto3" json:"false_alarm_count,omitempty"`
+	SubmittedAt         *timestamppb.Timestamp   `protobuf:"bytes,22,opt,name=submitted_at,json=submittedAt,proto3" json:"submitted_at,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *AnomalyFeedback) Reset() {
+	*x = AnomalyFeedback{}
+	mi := &file_hub_v1_health_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AnomalyFeedback) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AnomalyFeedback) ProtoMessage() {}
+
+func (x *AnomalyFeedback) ProtoReflect() protoreflect.Message {
+	mi := &file_hub_v1_health_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AnomalyFeedback.ProtoReflect.Descriptor instead.
+func (*AnomalyFeedback) Descriptor() ([]byte, []int) {
+	return file_hub_v1_health_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *AnomalyFeedback) GetFeedbackId() string {
+	if x != nil {
+		return x.FeedbackId
+	}
+	return ""
+}
+
+func (x *AnomalyFeedback) GetIncidentId() string {
+	if x != nil {
+		return x.IncidentId
+	}
+	return ""
+}
+
+func (x *AnomalyFeedback) GetAssetUrn() string {
+	if x != nil {
+		return x.AssetUrn
+	}
+	return ""
+}
+
+func (x *AnomalyFeedback) GetProductUrn() string {
+	if x != nil {
+		return x.ProductUrn
+	}
+	return ""
+}
+
+func (x *AnomalyFeedback) GetFieldName() string {
+	if x != nil {
+		return x.FieldName
+	}
+	return ""
+}
+
+func (x *AnomalyFeedback) GetStatType() string {
+	if x != nil {
+		return x.StatType
+	}
+	return ""
+}
+
+func (x *AnomalyFeedback) GetGrain() string {
+	if x != nil {
+		return x.Grain
+	}
+	return ""
+}
+
+func (x *AnomalyFeedback) GetClassification() AnomalyClassification {
+	if x != nil {
+		return x.Classification
+	}
+	return AnomalyClassification_ANOMALY_CLASSIFICATION_UNSPECIFIED
+}
+
+func (x *AnomalyFeedback) GetRootCauseCategory() AnomalyRootCauseCategory {
+	if x != nil {
+		return x.RootCauseCategory
+	}
+	return AnomalyRootCauseCategory_ANOMALY_ROOT_CAUSE_CATEGORY_UNSPECIFIED
+}
+
+func (x *AnomalyFeedback) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *AnomalyFeedback) GetActor() string {
+	if x != nil {
+		return x.Actor
+	}
+	return ""
+}
+
+func (x *AnomalyFeedback) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *AnomalyFeedback) GetLinkedSnapshotId() string {
+	if x != nil {
+		return x.LinkedSnapshotId
+	}
+	return ""
+}
+
+func (x *AnomalyFeedback) GetWindowStart() *timestamppb.Timestamp {
+	if x != nil {
+		return x.WindowStart
+	}
+	return nil
+}
+
+func (x *AnomalyFeedback) GetWindowEnd() *timestamppb.Timestamp {
+	if x != nil {
+		return x.WindowEnd
+	}
+	return nil
+}
+
+func (x *AnomalyFeedback) GetTimeToAckSec() int64 {
+	if x != nil {
+		return x.TimeToAckSec
+	}
+	return 0
+}
+
+func (x *AnomalyFeedback) GetMttrSec() int64 {
+	if x != nil {
+		return x.MttrSec
+	}
+	return 0
+}
+
+func (x *AnomalyFeedback) GetThresholdBefore() float64 {
+	if x != nil && x.ThresholdBefore != nil {
+		return *x.ThresholdBefore
+	}
+	return 0
+}
+
+func (x *AnomalyFeedback) GetThresholdAfter() float64 {
+	if x != nil && x.ThresholdAfter != nil {
+		return *x.ThresholdAfter
+	}
+	return 0
+}
+
+func (x *AnomalyFeedback) GetMinRelDeltaPctAfter() float64 {
+	if x != nil && x.MinRelDeltaPctAfter != nil {
+		return *x.MinRelDeltaPctAfter
+	}
+	return 0
+}
+
+func (x *AnomalyFeedback) GetFalseAlarmCount() int32 {
+	if x != nil {
+		return x.FalseAlarmCount
+	}
+	return 0
+}
+
+func (x *AnomalyFeedback) GetSubmittedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SubmittedAt
+	}
+	return nil
+}
+
 var File_hub_v1_health_proto protoreflect.FileDescriptor
 
 const file_hub_v1_health_proto_rawDesc = "" +
@@ -1401,7 +1732,39 @@ const file_hub_v1_health_proto_rawDesc = "" +
 	"\x11oldest_started_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\x0foldestStartedAt\x12<\n" +
 	"\x0eopen_incidents\x18\n" +
 	" \x03(\v2\x15.hub.v1.AssetIncidentR\ropenIncidents\x12@\n" +
-	"\x10recent_incidents\x18\v \x03(\v2\x15.hub.v1.AssetIncidentR\x0frecentIncidents*\x96\x01\n" +
+	"\x10recent_incidents\x18\v \x03(\v2\x15.hub.v1.AssetIncidentR\x0frecentIncidents\"\xc0\b\n" +
+	"\x0fAnomalyFeedback\x12(\n" +
+	"\vfeedback_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\n" +
+	"feedbackId\x12\x1f\n" +
+	"\vincident_id\x18\x02 \x01(\tR\n" +
+	"incidentId\x12$\n" +
+	"\tasset_urn\x18\x03 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\bassetUrn\x12\x1f\n" +
+	"\vproduct_urn\x18\x04 \x01(\tR\n" +
+	"productUrn\x12\x1d\n" +
+	"\n" +
+	"field_name\x18\x05 \x01(\tR\tfieldName\x12\x1b\n" +
+	"\tstat_type\x18\x06 \x01(\tR\bstatType\x12\x14\n" +
+	"\x05grain\x18\a \x01(\tR\x05grain\x12O\n" +
+	"\x0eclassification\x18\b \x01(\x0e2\x1d.hub.v1.AnomalyClassificationB\b\xfaB\x05\x82\x01\x02\x10\x01R\x0eclassification\x12Z\n" +
+	"\x13root_cause_category\x18\t \x01(\x0e2 .hub.v1.AnomalyRootCauseCategoryB\b\xfaB\x05\x82\x01\x02\x10\x01R\x11rootCauseCategory\x12 \n" +
+	"\x06reason\x18\n" +
+	" \x01(\tB\b\xfaB\x05r\x03\x18\xd0\x0fR\x06reason\x12\x14\n" +
+	"\x05actor\x18\v \x01(\tR\x05actor\x12\x16\n" +
+	"\x06source\x18\f \x01(\tR\x06source\x12,\n" +
+	"\x12linked_snapshot_id\x18\r \x01(\tR\x10linkedSnapshotId\x12=\n" +
+	"\fwindow_start\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\vwindowStart\x129\n" +
+	"\n" +
+	"window_end\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\twindowEnd\x12.\n" +
+	"\x0ftime_to_ack_sec\x18\x10 \x01(\x03B\a\xfaB\x04\"\x02(\x00R\ftimeToAckSec\x12\"\n" +
+	"\bmttr_sec\x18\x11 \x01(\x03B\a\xfaB\x04\"\x02(\x00R\amttrSec\x12.\n" +
+	"\x10threshold_before\x18\x12 \x01(\x01H\x00R\x0fthresholdBefore\x88\x01\x01\x12,\n" +
+	"\x0fthreshold_after\x18\x13 \x01(\x01H\x01R\x0ethresholdAfter\x88\x01\x01\x129\n" +
+	"\x17min_rel_delta_pct_after\x18\x14 \x01(\x01H\x02R\x13minRelDeltaPctAfter\x88\x01\x01\x123\n" +
+	"\x11false_alarm_count\x18\x15 \x01(\x05B\a\xfaB\x04\x1a\x02(\x00R\x0ffalseAlarmCount\x12=\n" +
+	"\fsubmitted_at\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\vsubmittedAtB\x13\n" +
+	"\x11_threshold_beforeB\x12\n" +
+	"\x10_threshold_afterB\x1a\n" +
+	"\x18_min_rel_delta_pct_after*\x96\x01\n" +
 	"\vHealthState\x12\x1c\n" +
 	"\x18HEALTH_STATE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14HEALTH_STATE_HEALTHY\x10\x01\x12\x19\n" +
@@ -1429,7 +1792,21 @@ const file_hub_v1_health_proto_rawDesc = "" +
 	"&BACKLINK_STATUS_MATCHED_EXISTING_ALERT\x10\x02\x12%\n" +
 	"!BACKLINK_STATUS_MISSED_BY_TIMESFM\x10\x03\x12#\n" +
 	"\x1fBACKLINK_STATUS_NO_WINDOW_FOUND\x10\x04\x12\x1f\n" +
-	"\x1bBACKLINK_STATUS_UNAVAILABLE\x10\x05B\x93\x01\n" +
+	"\x1bBACKLINK_STATUS_UNAVAILABLE\x10\x05*\xbc\x01\n" +
+	"\x15AnomalyClassification\x12&\n" +
+	"\"ANOMALY_CLASSIFICATION_UNSPECIFIED\x10\x00\x12(\n" +
+	"$ANOMALY_CLASSIFICATION_TRUE_INCIDENT\x10\x01\x12)\n" +
+	"%ANOMALY_CLASSIFICATION_EXPECTED_EVENT\x10\x02\x12&\n" +
+	"\"ANOMALY_CLASSIFICATION_FALSE_ALARM\x10\x03*\xfe\x02\n" +
+	"\x18AnomalyRootCauseCategory\x12+\n" +
+	"'ANOMALY_ROOT_CAUSE_CATEGORY_UNSPECIFIED\x10\x00\x12*\n" +
+	"&ANOMALY_ROOT_CAUSE_CATEGORY_FILTER_BUG\x10\x01\x12.\n" +
+	"*ANOMALY_ROOT_CAUSE_CATEGORY_UPSTREAM_STALL\x10\x02\x12(\n" +
+	"$ANOMALY_ROOT_CAUSE_CATEGORY_BACKFILL\x10\x03\x12-\n" +
+	")ANOMALY_ROOT_CAUSE_CATEGORY_HOLIDAY_PROMO\x10\x04\x12*\n" +
+	"&ANOMALY_ROOT_CAUSE_CATEGORY_SAAS_DRIFT\x10\x05\x12-\n" +
+	")ANOMALY_ROOT_CAUSE_CATEGORY_SCHEMA_CHANGE\x10\x06\x12%\n" +
+	"!ANOMALY_ROOT_CAUSE_CATEGORY_NOISE\x10\aB\x93\x01\n" +
 	"\n" +
 	"com.hub.v1B\vHealthProtoP\x01Z?github.com/supercargo-dev/supercargo-sdk-go/gen/go/hub/v1;hubv1\xa2\x02\x03HXX\xaa\x02\x06Hub.V1\xca\x02\x06Hub\\V1\xe2\x02\x12Hub\\V1\\GPBMetadata\xea\x02\aHub::V1b\x06proto3"
 
@@ -1445,61 +1822,69 @@ func file_hub_v1_health_proto_rawDescGZIP() []byte {
 	return file_hub_v1_health_proto_rawDescData
 }
 
-var file_hub_v1_health_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_hub_v1_health_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_hub_v1_health_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
+var file_hub_v1_health_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_hub_v1_health_proto_goTypes = []any{
 	(HealthState)(0),              // 0: hub.v1.HealthState
 	(IncidentStatus)(0),           // 1: hub.v1.IncidentStatus
 	(ResolutionType)(0),           // 2: hub.v1.ResolutionType
 	(TrafficLightColor)(0),        // 3: hub.v1.TrafficLightColor
 	(BacklinkStatus)(0),           // 4: hub.v1.BacklinkStatus
-	(*HealthTransitionEvent)(nil), // 5: hub.v1.HealthTransitionEvent
-	(*TrustScorecard)(nil),        // 6: hub.v1.TrustScorecard
-	(*AssetIncident)(nil),         // 7: hub.v1.AssetIncident
-	(*IncidentEvent)(nil),         // 8: hub.v1.IncidentEvent
-	(*TrafficLight)(nil),          // 9: hub.v1.TrafficLight
-	nil,                           // 10: hub.v1.AssetIncident.MetadataEntry
-	(*timestamppb.Timestamp)(nil), // 11: google.protobuf.Timestamp
+	(AnomalyClassification)(0),    // 5: hub.v1.AnomalyClassification
+	(AnomalyRootCauseCategory)(0), // 6: hub.v1.AnomalyRootCauseCategory
+	(*HealthTransitionEvent)(nil), // 7: hub.v1.HealthTransitionEvent
+	(*TrustScorecard)(nil),        // 8: hub.v1.TrustScorecard
+	(*AssetIncident)(nil),         // 9: hub.v1.AssetIncident
+	(*IncidentEvent)(nil),         // 10: hub.v1.IncidentEvent
+	(*TrafficLight)(nil),          // 11: hub.v1.TrafficLight
+	(*AnomalyFeedback)(nil),       // 12: hub.v1.AnomalyFeedback
+	nil,                           // 13: hub.v1.AssetIncident.MetadataEntry
+	(*timestamppb.Timestamp)(nil), // 14: google.protobuf.Timestamp
 }
 var file_hub_v1_health_proto_depIdxs = []int32{
 	0,  // 0: hub.v1.HealthTransitionEvent.previous_state:type_name -> hub.v1.HealthState
 	0,  // 1: hub.v1.HealthTransitionEvent.current_state:type_name -> hub.v1.HealthState
-	11, // 2: hub.v1.HealthTransitionEvent.timestamp:type_name -> google.protobuf.Timestamp
-	11, // 3: hub.v1.TrustScorecard.window_start:type_name -> google.protobuf.Timestamp
-	11, // 4: hub.v1.TrustScorecard.window_end:type_name -> google.protobuf.Timestamp
-	11, // 5: hub.v1.TrustScorecard.computed_at:type_name -> google.protobuf.Timestamp
+	14, // 2: hub.v1.HealthTransitionEvent.timestamp:type_name -> google.protobuf.Timestamp
+	14, // 3: hub.v1.TrustScorecard.window_start:type_name -> google.protobuf.Timestamp
+	14, // 4: hub.v1.TrustScorecard.window_end:type_name -> google.protobuf.Timestamp
+	14, // 5: hub.v1.TrustScorecard.computed_at:type_name -> google.protobuf.Timestamp
 	1,  // 6: hub.v1.AssetIncident.status:type_name -> hub.v1.IncidentStatus
 	0,  // 7: hub.v1.AssetIncident.health_state:type_name -> hub.v1.HealthState
-	11, // 8: hub.v1.AssetIncident.started_at:type_name -> google.protobuf.Timestamp
-	11, // 9: hub.v1.AssetIncident.last_seen_at:type_name -> google.protobuf.Timestamp
-	11, // 10: hub.v1.AssetIncident.ended_at:type_name -> google.protobuf.Timestamp
+	14, // 8: hub.v1.AssetIncident.started_at:type_name -> google.protobuf.Timestamp
+	14, // 9: hub.v1.AssetIncident.last_seen_at:type_name -> google.protobuf.Timestamp
+	14, // 10: hub.v1.AssetIncident.ended_at:type_name -> google.protobuf.Timestamp
 	2,  // 11: hub.v1.AssetIncident.resolution_type:type_name -> hub.v1.ResolutionType
-	11, // 12: hub.v1.AssetIncident.acknowledged_at:type_name -> google.protobuf.Timestamp
+	14, // 12: hub.v1.AssetIncident.acknowledged_at:type_name -> google.protobuf.Timestamp
 	4,  // 13: hub.v1.AssetIncident.backlink_status:type_name -> hub.v1.BacklinkStatus
-	11, // 14: hub.v1.AssetIncident.linked_window_start:type_name -> google.protobuf.Timestamp
-	11, // 15: hub.v1.AssetIncident.linked_window_end:type_name -> google.protobuf.Timestamp
-	10, // 16: hub.v1.AssetIncident.metadata:type_name -> hub.v1.AssetIncident.MetadataEntry
+	14, // 14: hub.v1.AssetIncident.linked_window_start:type_name -> google.protobuf.Timestamp
+	14, // 15: hub.v1.AssetIncident.linked_window_end:type_name -> google.protobuf.Timestamp
+	13, // 16: hub.v1.AssetIncident.metadata:type_name -> hub.v1.AssetIncident.MetadataEntry
 	1,  // 17: hub.v1.IncidentEvent.status:type_name -> hub.v1.IncidentStatus
 	0,  // 18: hub.v1.IncidentEvent.health_state:type_name -> hub.v1.HealthState
-	11, // 19: hub.v1.IncidentEvent.started_at:type_name -> google.protobuf.Timestamp
-	11, // 20: hub.v1.IncidentEvent.last_seen_at:type_name -> google.protobuf.Timestamp
-	11, // 21: hub.v1.IncidentEvent.ended_at:type_name -> google.protobuf.Timestamp
+	14, // 19: hub.v1.IncidentEvent.started_at:type_name -> google.protobuf.Timestamp
+	14, // 20: hub.v1.IncidentEvent.last_seen_at:type_name -> google.protobuf.Timestamp
+	14, // 21: hub.v1.IncidentEvent.ended_at:type_name -> google.protobuf.Timestamp
 	2,  // 22: hub.v1.IncidentEvent.resolution_type:type_name -> hub.v1.ResolutionType
-	11, // 23: hub.v1.IncidentEvent.acknowledged_at:type_name -> google.protobuf.Timestamp
+	14, // 23: hub.v1.IncidentEvent.acknowledged_at:type_name -> google.protobuf.Timestamp
 	4,  // 24: hub.v1.IncidentEvent.backlink_status:type_name -> hub.v1.BacklinkStatus
-	11, // 25: hub.v1.IncidentEvent.linked_window_start:type_name -> google.protobuf.Timestamp
-	11, // 26: hub.v1.IncidentEvent.linked_window_end:type_name -> google.protobuf.Timestamp
-	11, // 27: hub.v1.IncidentEvent.emitted_at:type_name -> google.protobuf.Timestamp
+	14, // 25: hub.v1.IncidentEvent.linked_window_start:type_name -> google.protobuf.Timestamp
+	14, // 26: hub.v1.IncidentEvent.linked_window_end:type_name -> google.protobuf.Timestamp
+	14, // 27: hub.v1.IncidentEvent.emitted_at:type_name -> google.protobuf.Timestamp
 	3,  // 28: hub.v1.TrafficLight.color:type_name -> hub.v1.TrafficLightColor
 	0,  // 29: hub.v1.TrafficLight.health_state:type_name -> hub.v1.HealthState
-	11, // 30: hub.v1.TrafficLight.oldest_started_at:type_name -> google.protobuf.Timestamp
-	7,  // 31: hub.v1.TrafficLight.open_incidents:type_name -> hub.v1.AssetIncident
-	7,  // 32: hub.v1.TrafficLight.recent_incidents:type_name -> hub.v1.AssetIncident
-	33, // [33:33] is the sub-list for method output_type
-	33, // [33:33] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	14, // 30: hub.v1.TrafficLight.oldest_started_at:type_name -> google.protobuf.Timestamp
+	9,  // 31: hub.v1.TrafficLight.open_incidents:type_name -> hub.v1.AssetIncident
+	9,  // 32: hub.v1.TrafficLight.recent_incidents:type_name -> hub.v1.AssetIncident
+	5,  // 33: hub.v1.AnomalyFeedback.classification:type_name -> hub.v1.AnomalyClassification
+	6,  // 34: hub.v1.AnomalyFeedback.root_cause_category:type_name -> hub.v1.AnomalyRootCauseCategory
+	14, // 35: hub.v1.AnomalyFeedback.window_start:type_name -> google.protobuf.Timestamp
+	14, // 36: hub.v1.AnomalyFeedback.window_end:type_name -> google.protobuf.Timestamp
+	14, // 37: hub.v1.AnomalyFeedback.submitted_at:type_name -> google.protobuf.Timestamp
+	38, // [38:38] is the sub-list for method output_type
+	38, // [38:38] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_hub_v1_health_proto_init() }
@@ -1508,13 +1893,14 @@ func file_hub_v1_health_proto_init() {
 		return
 	}
 	file_hub_v1_health_proto_msgTypes[1].OneofWrappers = []any{}
+	file_hub_v1_health_proto_msgTypes[5].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hub_v1_health_proto_rawDesc), len(file_hub_v1_health_proto_rawDesc)),
-			NumEnums:      5,
-			NumMessages:   6,
+			NumEnums:      7,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

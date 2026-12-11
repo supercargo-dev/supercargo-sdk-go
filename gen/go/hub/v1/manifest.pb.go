@@ -1856,7 +1856,11 @@ type ProductMeta struct {
 	// The repository identifier (e.g., "github.com/org/repo").
 	Repo string `protobuf:"bytes,11,opt,name=repo,proto3" json:"repo,omitempty"`
 	// Data product archetype (SADP, IDP, CADP).
-	Archetype     ProductArchetype `protobuf:"varint,12,opt,name=archetype,proto3,enum=hub.v1.ProductArchetype" json:"archetype,omitempty"`
+	Archetype ProductArchetype `protobuf:"varint,12,opt,name=archetype,proto3,enum=hub.v1.ProductArchetype" json:"archetype,omitempty"`
+	// Business domain slug for canonical FinOps attribution (sc_domain).
+	Domain string `protobuf:"bytes,13,opt,name=domain,proto3" json:"domain,omitempty"`
+	// Declarative FinOps attribution configuration (cost center, domain fallback, low-cardinality labels).
+	Finops        *FinOpsConfig `protobuf:"bytes,14,opt,name=finops,proto3" json:"finops,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1961,6 +1965,84 @@ func (x *ProductMeta) GetArchetype() ProductArchetype {
 	return ProductArchetype_PRODUCT_ARCHETYPE_UNSPECIFIED
 }
 
+func (x *ProductMeta) GetDomain() string {
+	if x != nil {
+		return x.Domain
+	}
+	return ""
+}
+
+func (x *ProductMeta) GetFinops() *FinOpsConfig {
+	if x != nil {
+		return x.Finops
+	}
+	return nil
+}
+
+// FinOpsConfig declares Data Product FinOps cost-attribution metadata.
+type FinOpsConfig struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Optional organizational cost center identifier (sc_cost_center).
+	CostCenter string `protobuf:"bytes,1,opt,name=cost_center,json=costCenter,proto3" json:"cost_center,omitempty"`
+	// Optional fallback business domain slug when meta.domain is unset.
+	Domain string `protobuf:"bytes,2,opt,name=domain,proto3" json:"domain,omitempty"`
+	// Optional low-cardinality custom FinOps attribution labels.
+	Labels        map[string]string `protobuf:"bytes,3,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinOpsConfig) Reset() {
+	*x = FinOpsConfig{}
+	mi := &file_hub_v1_manifest_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinOpsConfig) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinOpsConfig) ProtoMessage() {}
+
+func (x *FinOpsConfig) ProtoReflect() protoreflect.Message {
+	mi := &file_hub_v1_manifest_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinOpsConfig.ProtoReflect.Descriptor instead.
+func (*FinOpsConfig) Descriptor() ([]byte, []int) {
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *FinOpsConfig) GetCostCenter() string {
+	if x != nil {
+		return x.CostCenter
+	}
+	return ""
+}
+
+func (x *FinOpsConfig) GetDomain() string {
+	if x != nil {
+		return x.Domain
+	}
+	return ""
+}
+
+func (x *FinOpsConfig) GetLabels() map[string]string {
+	if x != nil {
+		return x.Labels
+	}
+	return nil
+}
+
 // Owner defines the responsible party.
 type Owner struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1976,7 +2058,7 @@ type Owner struct {
 
 func (x *Owner) Reset() {
 	*x = Owner{}
-	mi := &file_hub_v1_manifest_proto_msgTypes[12]
+	mi := &file_hub_v1_manifest_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1988,7 +2070,7 @@ func (x *Owner) String() string {
 func (*Owner) ProtoMessage() {}
 
 func (x *Owner) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_manifest_proto_msgTypes[12]
+	mi := &file_hub_v1_manifest_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2001,7 +2083,7 @@ func (x *Owner) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Owner.ProtoReflect.Descriptor instead.
 func (*Owner) Descriptor() ([]byte, []int) {
-	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{12}
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Owner) GetTeamName() string {
@@ -2063,7 +2145,7 @@ type InputPort struct {
 
 func (x *InputPort) Reset() {
 	*x = InputPort{}
-	mi := &file_hub_v1_manifest_proto_msgTypes[13]
+	mi := &file_hub_v1_manifest_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2075,7 +2157,7 @@ func (x *InputPort) String() string {
 func (*InputPort) ProtoMessage() {}
 
 func (x *InputPort) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_manifest_proto_msgTypes[13]
+	mi := &file_hub_v1_manifest_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2088,7 +2170,7 @@ func (x *InputPort) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InputPort.ProtoReflect.Descriptor instead.
 func (*InputPort) Descriptor() ([]byte, []int) {
-	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{13}
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *InputPort) GetUrn() string {
@@ -2253,14 +2335,16 @@ type OutputPort struct {
 	// Structured terms of use override for this output port.
 	TermsOfUse *TermsOfUse `protobuf:"bytes,16,opt,name=terms_of_use,json=termsOfUse,proto3" json:"terms_of_use,omitempty"`
 	// Structured AI and semantic context for this output port.
-	AiContext     *Context `protobuf:"bytes,17,opt,name=ai_context,json=aiContext,proto3" json:"ai_context,omitempty"`
+	AiContext *Context `protobuf:"bytes,17,opt,name=ai_context,json=aiContext,proto3" json:"ai_context,omitempty"`
+	// Declarative time-series anomaly monitoring configuration for this output port.
+	Monitoring    *OutputMonitoringConfig `protobuf:"bytes,18,opt,name=monitoring,proto3" json:"monitoring,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *OutputPort) Reset() {
 	*x = OutputPort{}
-	mi := &file_hub_v1_manifest_proto_msgTypes[14]
+	mi := &file_hub_v1_manifest_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2272,7 +2356,7 @@ func (x *OutputPort) String() string {
 func (*OutputPort) ProtoMessage() {}
 
 func (x *OutputPort) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_manifest_proto_msgTypes[14]
+	mi := &file_hub_v1_manifest_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2285,7 +2369,7 @@ func (x *OutputPort) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OutputPort.ProtoReflect.Descriptor instead.
 func (*OutputPort) Descriptor() ([]byte, []int) {
-	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{14}
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *OutputPort) GetUrn() string {
@@ -2407,6 +2491,239 @@ func (x *OutputPort) GetAiContext() *Context {
 	return nil
 }
 
+func (x *OutputPort) GetMonitoring() *OutputMonitoringConfig {
+	if x != nil {
+		return x.Monitoring
+	}
+	return nil
+}
+
+// FieldMonitoringConfig defines summary-statistic collection and sensitivity for a single output field.
+type FieldMonitoringConfig struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	Stats                []string               `protobuf:"bytes,1,rep,name=stats,proto3" json:"stats,omitempty"`
+	Sensitivity          string                 `protobuf:"bytes,2,opt,name=sensitivity,proto3" json:"sensitivity,omitempty"`
+	AnomalyProbThreshold *float64               `protobuf:"fixed64,3,opt,name=anomaly_prob_threshold,json=anomalyProbThreshold,proto3,oneof" json:"anomaly_prob_threshold,omitempty"`
+	MinAbsDelta          *float64               `protobuf:"fixed64,4,opt,name=min_abs_delta,json=minAbsDelta,proto3,oneof" json:"min_abs_delta,omitempty"`
+	MinRelDeltaPct       *float64               `protobuf:"fixed64,5,opt,name=min_rel_delta_pct,json=minRelDeltaPct,proto3,oneof" json:"min_rel_delta_pct,omitempty"`
+	Direction            string                 `protobuf:"bytes,6,opt,name=direction,proto3" json:"direction,omitempty"`
+	DetectionMode        string                 `protobuf:"bytes,7,opt,name=detection_mode,json=detectionMode,proto3" json:"detection_mode,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *FieldMonitoringConfig) Reset() {
+	*x = FieldMonitoringConfig{}
+	mi := &file_hub_v1_manifest_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FieldMonitoringConfig) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FieldMonitoringConfig) ProtoMessage() {}
+
+func (x *FieldMonitoringConfig) ProtoReflect() protoreflect.Message {
+	mi := &file_hub_v1_manifest_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FieldMonitoringConfig.ProtoReflect.Descriptor instead.
+func (*FieldMonitoringConfig) Descriptor() ([]byte, []int) {
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *FieldMonitoringConfig) GetStats() []string {
+	if x != nil {
+		return x.Stats
+	}
+	return nil
+}
+
+func (x *FieldMonitoringConfig) GetSensitivity() string {
+	if x != nil {
+		return x.Sensitivity
+	}
+	return ""
+}
+
+func (x *FieldMonitoringConfig) GetAnomalyProbThreshold() float64 {
+	if x != nil && x.AnomalyProbThreshold != nil {
+		return *x.AnomalyProbThreshold
+	}
+	return 0
+}
+
+func (x *FieldMonitoringConfig) GetMinAbsDelta() float64 {
+	if x != nil && x.MinAbsDelta != nil {
+		return *x.MinAbsDelta
+	}
+	return 0
+}
+
+func (x *FieldMonitoringConfig) GetMinRelDeltaPct() float64 {
+	if x != nil && x.MinRelDeltaPct != nil {
+		return *x.MinRelDeltaPct
+	}
+	return 0
+}
+
+func (x *FieldMonitoringConfig) GetDirection() string {
+	if x != nil {
+		return x.Direction
+	}
+	return ""
+}
+
+func (x *FieldMonitoringConfig) GetDetectionMode() string {
+	if x != nil {
+		return x.DetectionMode
+	}
+	return ""
+}
+
+// OutputMonitoringConfig defines declarative time-series anomaly monitoring for an output port.
+type OutputMonitoringConfig struct {
+	state                       protoimpl.MessageState            `protogen:"open.v1"`
+	Enabled                     bool                              `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	Window                      string                            `protobuf:"bytes,2,opt,name=window,proto3" json:"window,omitempty"`
+	Schedule                    string                            `protobuf:"bytes,3,opt,name=schedule,proto3" json:"schedule,omitempty"`
+	Fields                      map[string]*FieldMonitoringConfig `protobuf:"bytes,4,rep,name=fields,proto3" json:"fields,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	EnableUnpartitionedFallback bool                              `protobuf:"varint,5,opt,name=enable_unpartitioned_fallback,json=enableUnpartitionedFallback,proto3" json:"enable_unpartitioned_fallback,omitempty"`
+	PartitionColumn             string                            `protobuf:"bytes,6,opt,name=partition_column,json=partitionColumn,proto3" json:"partition_column,omitempty"`
+	Location                    string                            `protobuf:"bytes,7,opt,name=location,proto3" json:"location,omitempty"`
+	AnomalyProbThreshold        *float64                          `protobuf:"fixed64,8,opt,name=anomaly_prob_threshold,json=anomalyProbThreshold,proto3,oneof" json:"anomaly_prob_threshold,omitempty"`
+	MinAbsDelta                 *float64                          `protobuf:"fixed64,9,opt,name=min_abs_delta,json=minAbsDelta,proto3,oneof" json:"min_abs_delta,omitempty"`
+	MinRelDeltaPct              *float64                          `protobuf:"fixed64,10,opt,name=min_rel_delta_pct,json=minRelDeltaPct,proto3,oneof" json:"min_rel_delta_pct,omitempty"`
+	Direction                   string                            `protobuf:"bytes,11,opt,name=direction,proto3" json:"direction,omitempty"`
+	DetectionMode               string                            `protobuf:"bytes,12,opt,name=detection_mode,json=detectionMode,proto3" json:"detection_mode,omitempty"`
+	unknownFields               protoimpl.UnknownFields
+	sizeCache                   protoimpl.SizeCache
+}
+
+func (x *OutputMonitoringConfig) Reset() {
+	*x = OutputMonitoringConfig{}
+	mi := &file_hub_v1_manifest_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OutputMonitoringConfig) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OutputMonitoringConfig) ProtoMessage() {}
+
+func (x *OutputMonitoringConfig) ProtoReflect() protoreflect.Message {
+	mi := &file_hub_v1_manifest_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OutputMonitoringConfig.ProtoReflect.Descriptor instead.
+func (*OutputMonitoringConfig) Descriptor() ([]byte, []int) {
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *OutputMonitoringConfig) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *OutputMonitoringConfig) GetWindow() string {
+	if x != nil {
+		return x.Window
+	}
+	return ""
+}
+
+func (x *OutputMonitoringConfig) GetSchedule() string {
+	if x != nil {
+		return x.Schedule
+	}
+	return ""
+}
+
+func (x *OutputMonitoringConfig) GetFields() map[string]*FieldMonitoringConfig {
+	if x != nil {
+		return x.Fields
+	}
+	return nil
+}
+
+func (x *OutputMonitoringConfig) GetEnableUnpartitionedFallback() bool {
+	if x != nil {
+		return x.EnableUnpartitionedFallback
+	}
+	return false
+}
+
+func (x *OutputMonitoringConfig) GetPartitionColumn() string {
+	if x != nil {
+		return x.PartitionColumn
+	}
+	return ""
+}
+
+func (x *OutputMonitoringConfig) GetLocation() string {
+	if x != nil {
+		return x.Location
+	}
+	return ""
+}
+
+func (x *OutputMonitoringConfig) GetAnomalyProbThreshold() float64 {
+	if x != nil && x.AnomalyProbThreshold != nil {
+		return *x.AnomalyProbThreshold
+	}
+	return 0
+}
+
+func (x *OutputMonitoringConfig) GetMinAbsDelta() float64 {
+	if x != nil && x.MinAbsDelta != nil {
+		return *x.MinAbsDelta
+	}
+	return 0
+}
+
+func (x *OutputMonitoringConfig) GetMinRelDeltaPct() float64 {
+	if x != nil && x.MinRelDeltaPct != nil {
+		return *x.MinRelDeltaPct
+	}
+	return 0
+}
+
+func (x *OutputMonitoringConfig) GetDirection() string {
+	if x != nil {
+		return x.Direction
+	}
+	return ""
+}
+
+func (x *OutputMonitoringConfig) GetDetectionMode() string {
+	if x != nil {
+		return x.DetectionMode
+	}
+	return ""
+}
+
 // PhysicalConfig defines the physical storage layout and optimization strategy.
 type PhysicalConfig struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -2417,7 +2734,7 @@ type PhysicalConfig struct {
 
 func (x *PhysicalConfig) Reset() {
 	*x = PhysicalConfig{}
-	mi := &file_hub_v1_manifest_proto_msgTypes[15]
+	mi := &file_hub_v1_manifest_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2429,7 +2746,7 @@ func (x *PhysicalConfig) String() string {
 func (*PhysicalConfig) ProtoMessage() {}
 
 func (x *PhysicalConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_manifest_proto_msgTypes[15]
+	mi := &file_hub_v1_manifest_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2442,7 +2759,7 @@ func (x *PhysicalConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PhysicalConfig.ProtoReflect.Descriptor instead.
 func (*PhysicalConfig) Descriptor() ([]byte, []int) {
-	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{15}
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *PhysicalConfig) GetBigquery() *BigQueryConfig {
@@ -2484,7 +2801,7 @@ type BigQueryConfig struct {
 
 func (x *BigQueryConfig) Reset() {
 	*x = BigQueryConfig{}
-	mi := &file_hub_v1_manifest_proto_msgTypes[16]
+	mi := &file_hub_v1_manifest_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2496,7 +2813,7 @@ func (x *BigQueryConfig) String() string {
 func (*BigQueryConfig) ProtoMessage() {}
 
 func (x *BigQueryConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_manifest_proto_msgTypes[16]
+	mi := &file_hub_v1_manifest_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2509,7 +2826,7 @@ func (x *BigQueryConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BigQueryConfig.ProtoReflect.Descriptor instead.
 func (*BigQueryConfig) Descriptor() ([]byte, []int) {
-	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{16}
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *BigQueryConfig) GetPartitionBy() string {
@@ -2607,7 +2924,7 @@ type ContractPointer struct {
 
 func (x *ContractPointer) Reset() {
 	*x = ContractPointer{}
-	mi := &file_hub_v1_manifest_proto_msgTypes[17]
+	mi := &file_hub_v1_manifest_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2619,7 +2936,7 @@ func (x *ContractPointer) String() string {
 func (*ContractPointer) ProtoMessage() {}
 
 func (x *ContractPointer) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_manifest_proto_msgTypes[17]
+	mi := &file_hub_v1_manifest_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2632,7 +2949,7 @@ func (x *ContractPointer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContractPointer.ProtoReflect.Descriptor instead.
 func (*ContractPointer) Descriptor() ([]byte, []int) {
-	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{17}
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ContractPointer) GetUrn() string {
@@ -2675,7 +2992,7 @@ type Definition struct {
 
 func (x *Definition) Reset() {
 	*x = Definition{}
-	mi := &file_hub_v1_manifest_proto_msgTypes[18]
+	mi := &file_hub_v1_manifest_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2687,7 +3004,7 @@ func (x *Definition) String() string {
 func (*Definition) ProtoMessage() {}
 
 func (x *Definition) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_manifest_proto_msgTypes[18]
+	mi := &file_hub_v1_manifest_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2700,7 +3017,7 @@ func (x *Definition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Definition.ProtoReflect.Descriptor instead.
 func (*Definition) Descriptor() ([]byte, []int) {
-	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{18}
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *Definition) GetType() string {
@@ -2743,7 +3060,7 @@ type SubscriptionRule struct {
 
 func (x *SubscriptionRule) Reset() {
 	*x = SubscriptionRule{}
-	mi := &file_hub_v1_manifest_proto_msgTypes[19]
+	mi := &file_hub_v1_manifest_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2755,7 +3072,7 @@ func (x *SubscriptionRule) String() string {
 func (*SubscriptionRule) ProtoMessage() {}
 
 func (x *SubscriptionRule) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_manifest_proto_msgTypes[19]
+	mi := &file_hub_v1_manifest_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2768,7 +3085,7 @@ func (x *SubscriptionRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubscriptionRule.ProtoReflect.Descriptor instead.
 func (*SubscriptionRule) Descriptor() ([]byte, []int) {
-	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{19}
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *SubscriptionRule) GetTrigger() TriggerType {
@@ -2801,7 +3118,7 @@ type Subscriber struct {
 
 func (x *Subscriber) Reset() {
 	*x = Subscriber{}
-	mi := &file_hub_v1_manifest_proto_msgTypes[20]
+	mi := &file_hub_v1_manifest_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2813,7 +3130,7 @@ func (x *Subscriber) String() string {
 func (*Subscriber) ProtoMessage() {}
 
 func (x *Subscriber) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_manifest_proto_msgTypes[20]
+	mi := &file_hub_v1_manifest_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2826,7 +3143,7 @@ func (x *Subscriber) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Subscriber.ProtoReflect.Descriptor instead.
 func (*Subscriber) Descriptor() ([]byte, []int) {
-	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{20}
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *Subscriber) GetName() string {
@@ -2891,7 +3208,7 @@ type Webhook struct {
 
 func (x *Webhook) Reset() {
 	*x = Webhook{}
-	mi := &file_hub_v1_manifest_proto_msgTypes[21]
+	mi := &file_hub_v1_manifest_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2903,7 +3220,7 @@ func (x *Webhook) String() string {
 func (*Webhook) ProtoMessage() {}
 
 func (x *Webhook) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_manifest_proto_msgTypes[21]
+	mi := &file_hub_v1_manifest_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2916,7 +3233,7 @@ func (x *Webhook) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Webhook.ProtoReflect.Descriptor instead.
 func (*Webhook) Descriptor() ([]byte, []int) {
-	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{21}
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *Webhook) GetName() string {
@@ -2963,7 +3280,7 @@ type FileConfig struct {
 
 func (x *FileConfig) Reset() {
 	*x = FileConfig{}
-	mi := &file_hub_v1_manifest_proto_msgTypes[22]
+	mi := &file_hub_v1_manifest_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2975,7 +3292,7 @@ func (x *FileConfig) String() string {
 func (*FileConfig) ProtoMessage() {}
 
 func (x *FileConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_manifest_proto_msgTypes[22]
+	mi := &file_hub_v1_manifest_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2988,7 +3305,7 @@ func (x *FileConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileConfig.ProtoReflect.Descriptor instead.
 func (*FileConfig) Descriptor() ([]byte, []int) {
-	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{22}
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *FileConfig) GetName() string {
@@ -3045,7 +3362,7 @@ type BreakingChange struct {
 
 func (x *BreakingChange) Reset() {
 	*x = BreakingChange{}
-	mi := &file_hub_v1_manifest_proto_msgTypes[23]
+	mi := &file_hub_v1_manifest_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3057,7 +3374,7 @@ func (x *BreakingChange) String() string {
 func (*BreakingChange) ProtoMessage() {}
 
 func (x *BreakingChange) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_manifest_proto_msgTypes[23]
+	mi := &file_hub_v1_manifest_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3070,7 +3387,7 @@ func (x *BreakingChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BreakingChange.ProtoReflect.Descriptor instead.
 func (*BreakingChange) Descriptor() ([]byte, []int) {
-	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{23}
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *BreakingChange) GetAssetId() string {
@@ -3116,7 +3433,7 @@ type AssetExemption struct {
 
 func (x *AssetExemption) Reset() {
 	*x = AssetExemption{}
-	mi := &file_hub_v1_manifest_proto_msgTypes[24]
+	mi := &file_hub_v1_manifest_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3128,7 +3445,7 @@ func (x *AssetExemption) String() string {
 func (*AssetExemption) ProtoMessage() {}
 
 func (x *AssetExemption) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_manifest_proto_msgTypes[24]
+	mi := &file_hub_v1_manifest_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3141,7 +3458,7 @@ func (x *AssetExemption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssetExemption.ProtoReflect.Descriptor instead.
 func (*AssetExemption) Descriptor() ([]byte, []int) {
-	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{24}
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *AssetExemption) GetConsumerFqn() string {
@@ -3207,7 +3524,7 @@ type NodeState struct {
 
 func (x *NodeState) Reset() {
 	*x = NodeState{}
-	mi := &file_hub_v1_manifest_proto_msgTypes[25]
+	mi := &file_hub_v1_manifest_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3219,7 +3536,7 @@ func (x *NodeState) String() string {
 func (*NodeState) ProtoMessage() {}
 
 func (x *NodeState) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_manifest_proto_msgTypes[25]
+	mi := &file_hub_v1_manifest_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3232,7 +3549,7 @@ func (x *NodeState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeState.ProtoReflect.Descriptor instead.
 func (*NodeState) Descriptor() ([]byte, []int) {
-	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{25}
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *NodeState) GetAssetFqn() string {
@@ -3339,7 +3656,7 @@ type SLAGap struct {
 
 func (x *SLAGap) Reset() {
 	*x = SLAGap{}
-	mi := &file_hub_v1_manifest_proto_msgTypes[26]
+	mi := &file_hub_v1_manifest_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3351,7 +3668,7 @@ func (x *SLAGap) String() string {
 func (*SLAGap) ProtoMessage() {}
 
 func (x *SLAGap) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_manifest_proto_msgTypes[26]
+	mi := &file_hub_v1_manifest_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3364,7 +3681,7 @@ func (x *SLAGap) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SLAGap.ProtoReflect.Descriptor instead.
 func (*SLAGap) Descriptor() ([]byte, []int) {
-	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{26}
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SLAGap) GetAssetFqn() string {
@@ -3462,7 +3779,7 @@ type ConsumerDriver struct {
 
 func (x *ConsumerDriver) Reset() {
 	*x = ConsumerDriver{}
-	mi := &file_hub_v1_manifest_proto_msgTypes[27]
+	mi := &file_hub_v1_manifest_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3474,7 +3791,7 @@ func (x *ConsumerDriver) String() string {
 func (*ConsumerDriver) ProtoMessage() {}
 
 func (x *ConsumerDriver) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_manifest_proto_msgTypes[27]
+	mi := &file_hub_v1_manifest_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3487,7 +3804,7 @@ func (x *ConsumerDriver) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsumerDriver.ProtoReflect.Descriptor instead.
 func (*ConsumerDriver) Descriptor() ([]byte, []int) {
-	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{27}
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ConsumerDriver) GetConsumerFqn() string {
@@ -3571,7 +3888,7 @@ type ReachabilityReport struct {
 
 func (x *ReachabilityReport) Reset() {
 	*x = ReachabilityReport{}
-	mi := &file_hub_v1_manifest_proto_msgTypes[28]
+	mi := &file_hub_v1_manifest_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3583,7 +3900,7 @@ func (x *ReachabilityReport) String() string {
 func (*ReachabilityReport) ProtoMessage() {}
 
 func (x *ReachabilityReport) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_manifest_proto_msgTypes[28]
+	mi := &file_hub_v1_manifest_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3596,7 +3913,7 @@ func (x *ReachabilityReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReachabilityReport.ProtoReflect.Descriptor instead.
 func (*ReachabilityReport) Descriptor() ([]byte, []int) {
-	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{28}
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ReachabilityReport) GetLeafFqn() string {
@@ -3675,7 +3992,7 @@ type BrokenChainReport struct {
 
 func (x *BrokenChainReport) Reset() {
 	*x = BrokenChainReport{}
-	mi := &file_hub_v1_manifest_proto_msgTypes[29]
+	mi := &file_hub_v1_manifest_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3687,7 +4004,7 @@ func (x *BrokenChainReport) String() string {
 func (*BrokenChainReport) ProtoMessage() {}
 
 func (x *BrokenChainReport) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_manifest_proto_msgTypes[29]
+	mi := &file_hub_v1_manifest_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3700,7 +4017,7 @@ func (x *BrokenChainReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BrokenChainReport.ProtoReflect.Descriptor instead.
 func (*BrokenChainReport) Descriptor() ([]byte, []int) {
-	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{29}
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *BrokenChainReport) GetEndpointFqn() string {
@@ -3746,7 +4063,7 @@ type HighFanInAsset struct {
 
 func (x *HighFanInAsset) Reset() {
 	*x = HighFanInAsset{}
-	mi := &file_hub_v1_manifest_proto_msgTypes[30]
+	mi := &file_hub_v1_manifest_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3758,7 +4075,7 @@ func (x *HighFanInAsset) String() string {
 func (*HighFanInAsset) ProtoMessage() {}
 
 func (x *HighFanInAsset) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_manifest_proto_msgTypes[30]
+	mi := &file_hub_v1_manifest_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3771,7 +4088,7 @@ func (x *HighFanInAsset) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HighFanInAsset.ProtoReflect.Descriptor instead.
 func (*HighFanInAsset) Descriptor() ([]byte, []int) {
-	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{30}
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *HighFanInAsset) GetAssetFqn() string {
@@ -3831,7 +4148,7 @@ type ZeroConsumerCandidate struct {
 
 func (x *ZeroConsumerCandidate) Reset() {
 	*x = ZeroConsumerCandidate{}
-	mi := &file_hub_v1_manifest_proto_msgTypes[31]
+	mi := &file_hub_v1_manifest_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3843,7 +4160,7 @@ func (x *ZeroConsumerCandidate) String() string {
 func (*ZeroConsumerCandidate) ProtoMessage() {}
 
 func (x *ZeroConsumerCandidate) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_manifest_proto_msgTypes[31]
+	mi := &file_hub_v1_manifest_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3856,7 +4173,7 @@ func (x *ZeroConsumerCandidate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ZeroConsumerCandidate.ProtoReflect.Descriptor instead.
 func (*ZeroConsumerCandidate) Descriptor() ([]byte, []int) {
-	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{31}
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ZeroConsumerCandidate) GetAssetFqn() string {
@@ -3914,7 +4231,7 @@ type TopologySignals struct {
 
 func (x *TopologySignals) Reset() {
 	*x = TopologySignals{}
-	mi := &file_hub_v1_manifest_proto_msgTypes[32]
+	mi := &file_hub_v1_manifest_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3926,7 +4243,7 @@ func (x *TopologySignals) String() string {
 func (*TopologySignals) ProtoMessage() {}
 
 func (x *TopologySignals) ProtoReflect() protoreflect.Message {
-	mi := &file_hub_v1_manifest_proto_msgTypes[32]
+	mi := &file_hub_v1_manifest_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3939,7 +4256,7 @@ func (x *TopologySignals) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopologySignals.ProtoReflect.Descriptor instead.
 func (*TopologySignals) Descriptor() ([]byte, []int) {
-	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{32}
+	return file_hub_v1_manifest_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *TopologySignals) GetHighFanInAssets() []*HighFanInAsset {
@@ -4072,7 +4389,7 @@ const file_hub_v1_manifest_proto_rawDesc = "" +
 	"\bmetadata\x18\b \x03(\v2\x1c.hub.v1.Health.MetadataEntryR\bmetadata\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x96\x04\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xdc\x04\n" +
 	"\vProductMeta\x12]\n" +
 	"\x03urn\x18\x01 \x01(\tBK\xfaBHrF\x10\x012B^urn:supercargo:[a-z0-9-]+:[a-z0-9_-]+:[a-z0-9.-]+(:[a-z0-9.-]+)?$R\x03urn\x12!\n" +
 	"\aversion\x18\a \x01(\tB\a\xfaB\x04r\x02\x10\x01R\aversion\x12-\n" +
@@ -4086,7 +4403,17 @@ const file_hub_v1_manifest_proto_rawDesc = "" +
 	"commit_sha\x18\n" +
 	" \x01(\tB\x19\xfaB\x16r\x14\x10(\x18(2\x0e^[0-9a-f]{40}$R\tcommitSha\x12\x1b\n" +
 	"\x04repo\x18\v \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x04repo\x126\n" +
-	"\tarchetype\x18\f \x01(\x0e2\x18.hub.v1.ProductArchetypeR\tarchetype\x1a9\n" +
+	"\tarchetype\x18\f \x01(\x0e2\x18.hub.v1.ProductArchetypeR\tarchetype\x12\x16\n" +
+	"\x06domain\x18\r \x01(\tR\x06domain\x12,\n" +
+	"\x06finops\x18\x0e \x01(\v2\x14.hub.v1.FinOpsConfigR\x06finops\x1a9\n" +
+	"\vLabelsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xbc\x01\n" +
+	"\fFinOpsConfig\x12\x1f\n" +
+	"\vcost_center\x18\x01 \x01(\tR\n" +
+	"costCenter\x12\x16\n" +
+	"\x06domain\x18\x02 \x01(\tR\x06domain\x128\n" +
+	"\x06labels\x18\x03 \x03(\v2 .hub.v1.FinOpsConfig.LabelsEntryR\x06labels\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"f\n" +
@@ -4118,7 +4445,7 @@ const file_hub_v1_manifest_proto_rawDesc = "" +
 	"\n" +
 	"record_ref\x18\x11 \x01(\tR\trecordRef\x12#\n" +
 	"\rupstream_port\x18\x12 \x01(\tR\fupstreamPort\x12,\n" +
-	"\x06demand\x18\x13 \x01(\v2\x14.hub.v1.ImportDemandR\x06demand\"\xdd\x05\n" +
+	"\x06demand\x18\x13 \x01(\v2\x14.hub.v1.ImportDemandR\x06demand\"\x9d\x06\n" +
 	"\n" +
 	"OutputPort\x12\x10\n" +
 	"\x03urn\x18\x01 \x01(\tR\x03urn\x12\x12\n" +
@@ -4142,7 +4469,43 @@ const file_hub_v1_manifest_proto_rawDesc = "" +
 	"\fterms_of_use\x18\x10 \x01(\v2\x12.hub.v1.TermsOfUseR\n" +
 	"termsOfUse\x12.\n" +
 	"\n" +
-	"ai_context\x18\x11 \x01(\v2\x0f.hub.v1.ContextR\taiContext\"D\n" +
+	"ai_context\x18\x11 \x01(\v2\x0f.hub.v1.ContextR\taiContext\x12>\n" +
+	"\n" +
+	"monitoring\x18\x12 \x01(\v2\x1e.hub.v1.OutputMonitoringConfigR\n" +
+	"monitoring\"\xa4\x03\n" +
+	"\x15FieldMonitoringConfig\x12\x14\n" +
+	"\x05stats\x18\x01 \x03(\tR\x05stats\x12 \n" +
+	"\vsensitivity\x18\x02 \x01(\tR\vsensitivity\x12R\n" +
+	"\x16anomaly_prob_threshold\x18\x03 \x01(\x01B\x17\xfaB\x14\x12\x12\x19ףp=\n" +
+	"\xd7\xef?)\xcd\xcc\xcc\xcc\xcc\xcc\xec?H\x00R\x14anomalyProbThreshold\x88\x01\x01\x127\n" +
+	"\rmin_abs_delta\x18\x04 \x01(\x01B\x0e\xfaB\v\x12\t)\x00\x00\x00\x00\x00\x00\x00\x00H\x01R\vminAbsDelta\x88\x01\x01\x12>\n" +
+	"\x11min_rel_delta_pct\x18\x05 \x01(\x01B\x0e\xfaB\v\x12\t)\x00\x00\x00\x00\x00\x00\x00\x00H\x02R\x0eminRelDeltaPct\x88\x01\x01\x12\x1c\n" +
+	"\tdirection\x18\x06 \x01(\tR\tdirection\x12%\n" +
+	"\x0edetection_mode\x18\a \x01(\tR\rdetectionModeB\x19\n" +
+	"\x17_anomaly_prob_thresholdB\x10\n" +
+	"\x0e_min_abs_deltaB\x14\n" +
+	"\x12_min_rel_delta_pct\"\xe4\x05\n" +
+	"\x16OutputMonitoringConfig\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x16\n" +
+	"\x06window\x18\x02 \x01(\tR\x06window\x12\x1a\n" +
+	"\bschedule\x18\x03 \x01(\tR\bschedule\x12B\n" +
+	"\x06fields\x18\x04 \x03(\v2*.hub.v1.OutputMonitoringConfig.FieldsEntryR\x06fields\x12B\n" +
+	"\x1denable_unpartitioned_fallback\x18\x05 \x01(\bR\x1benableUnpartitionedFallback\x12)\n" +
+	"\x10partition_column\x18\x06 \x01(\tR\x0fpartitionColumn\x12\x1a\n" +
+	"\blocation\x18\a \x01(\tR\blocation\x12R\n" +
+	"\x16anomaly_prob_threshold\x18\b \x01(\x01B\x17\xfaB\x14\x12\x12\x19ףp=\n" +
+	"\xd7\xef?)\xcd\xcc\xcc\xcc\xcc\xcc\xec?H\x00R\x14anomalyProbThreshold\x88\x01\x01\x127\n" +
+	"\rmin_abs_delta\x18\t \x01(\x01B\x0e\xfaB\v\x12\t)\x00\x00\x00\x00\x00\x00\x00\x00H\x01R\vminAbsDelta\x88\x01\x01\x12>\n" +
+	"\x11min_rel_delta_pct\x18\n" +
+	" \x01(\x01B\x0e\xfaB\v\x12\t)\x00\x00\x00\x00\x00\x00\x00\x00H\x02R\x0eminRelDeltaPct\x88\x01\x01\x12\x1c\n" +
+	"\tdirection\x18\v \x01(\tR\tdirection\x12%\n" +
+	"\x0edetection_mode\x18\f \x01(\tR\rdetectionMode\x1aX\n" +
+	"\vFieldsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x123\n" +
+	"\x05value\x18\x02 \x01(\v2\x1d.hub.v1.FieldMonitoringConfigR\x05value:\x028\x01B\x19\n" +
+	"\x17_anomaly_prob_thresholdB\x10\n" +
+	"\x0e_min_abs_deltaB\x14\n" +
+	"\x12_min_rel_delta_pct\"D\n" +
 	"\x0ePhysicalConfig\x122\n" +
 	"\bbigquery\x18\x01 \x01(\v2\x16.hub.v1.BigQueryConfigR\bbigquery\"\x90\x05\n" +
 	"\x0eBigQueryConfig\x12!\n" +
@@ -4420,73 +4783,78 @@ func file_hub_v1_manifest_proto_rawDescGZIP() []byte {
 }
 
 var file_hub_v1_manifest_proto_enumTypes = make([]protoimpl.EnumInfo, 15)
-var file_hub_v1_manifest_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
+var file_hub_v1_manifest_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
 var file_hub_v1_manifest_proto_goTypes = []any{
-	(LifecycleStatus)(0),          // 0: hub.v1.LifecycleStatus
-	(LensType)(0),                 // 1: hub.v1.LensType
-	(SLATier)(0),                  // 2: hub.v1.SLATier
-	(SyncStatus)(0),               // 3: hub.v1.SyncStatus
-	(ProductArchetype)(0),         // 4: hub.v1.ProductArchetype
-	(ProvisioningPolicy)(0),       // 5: hub.v1.ProvisioningPolicy
-	(NotificationLevel)(0),        // 6: hub.v1.NotificationLevel
-	(NotificationChannel)(0),      // 7: hub.v1.NotificationChannel
-	(TriggerType)(0),              // 8: hub.v1.TriggerType
-	(FileFormat)(0),               // 9: hub.v1.FileFormat
-	(PIIPosture)(0),               // 10: hub.v1.PIIPosture
-	(DetectionMode)(0),            // 11: hub.v1.DetectionMode
-	(SourceOrigin)(0),             // 12: hub.v1.SourceOrigin
-	(SLAGapCode)(0),               // 13: hub.v1.SLAGapCode
-	(ReachabilityStatus)(0),       // 14: hub.v1.ReachabilityStatus
-	(*ProductManifest)(nil),       // 15: hub.v1.ProductManifest
-	(*TermsOfUse)(nil),            // 16: hub.v1.TermsOfUse
-	(*Context)(nil),               // 17: hub.v1.Context
-	(*VerifiedStatement)(nil),     // 18: hub.v1.VerifiedStatement
-	(*TransformPort)(nil),         // 19: hub.v1.TransformPort
-	(*ImportDemand)(nil),          // 20: hub.v1.ImportDemand
-	(*SLA)(nil),                   // 21: hub.v1.SLA
-	(*SLAExemption)(nil),          // 22: hub.v1.SLAExemption
-	(*IngestionConfig)(nil),       // 23: hub.v1.IngestionConfig
-	(*ProductStatus)(nil),         // 24: hub.v1.ProductStatus
-	(*Health)(nil),                // 25: hub.v1.Health
-	(*ProductMeta)(nil),           // 26: hub.v1.ProductMeta
-	(*Owner)(nil),                 // 27: hub.v1.Owner
-	(*InputPort)(nil),             // 28: hub.v1.InputPort
-	(*OutputPort)(nil),            // 29: hub.v1.OutputPort
-	(*PhysicalConfig)(nil),        // 30: hub.v1.PhysicalConfig
-	(*BigQueryConfig)(nil),        // 31: hub.v1.BigQueryConfig
-	(*ContractPointer)(nil),       // 32: hub.v1.ContractPointer
-	(*Definition)(nil),            // 33: hub.v1.Definition
-	(*SubscriptionRule)(nil),      // 34: hub.v1.SubscriptionRule
-	(*Subscriber)(nil),            // 35: hub.v1.Subscriber
-	(*Webhook)(nil),               // 36: hub.v1.Webhook
-	(*FileConfig)(nil),            // 37: hub.v1.FileConfig
-	(*BreakingChange)(nil),        // 38: hub.v1.BreakingChange
-	(*AssetExemption)(nil),        // 39: hub.v1.AssetExemption
-	(*NodeState)(nil),             // 40: hub.v1.NodeState
-	(*SLAGap)(nil),                // 41: hub.v1.SLAGap
-	(*ConsumerDriver)(nil),        // 42: hub.v1.ConsumerDriver
-	(*ReachabilityReport)(nil),    // 43: hub.v1.ReachabilityReport
-	(*BrokenChainReport)(nil),     // 44: hub.v1.BrokenChainReport
-	(*HighFanInAsset)(nil),        // 45: hub.v1.HighFanInAsset
-	(*ZeroConsumerCandidate)(nil), // 46: hub.v1.ZeroConsumerCandidate
-	(*TopologySignals)(nil),       // 47: hub.v1.TopologySignals
-	nil,                           // 48: hub.v1.TransformPort.OptionsEntry
-	nil,                           // 49: hub.v1.ImportDemand.SemanticFingerprintsEntry
-	nil,                           // 50: hub.v1.Health.MetadataEntry
-	nil,                           // 51: hub.v1.ProductMeta.LabelsEntry
-	nil,                           // 52: hub.v1.BigQueryConfig.PolicyTagsEntry
-	nil,                           // 53: hub.v1.BigQueryConfig.MaskingRulesEntry
-	(*timestamppb.Timestamp)(nil), // 54: google.protobuf.Timestamp
-	(HealthState)(0),              // 55: hub.v1.HealthState
-	(*durationpb.Duration)(nil),   // 56: google.protobuf.Duration
+	(LifecycleStatus)(0),           // 0: hub.v1.LifecycleStatus
+	(LensType)(0),                  // 1: hub.v1.LensType
+	(SLATier)(0),                   // 2: hub.v1.SLATier
+	(SyncStatus)(0),                // 3: hub.v1.SyncStatus
+	(ProductArchetype)(0),          // 4: hub.v1.ProductArchetype
+	(ProvisioningPolicy)(0),        // 5: hub.v1.ProvisioningPolicy
+	(NotificationLevel)(0),         // 6: hub.v1.NotificationLevel
+	(NotificationChannel)(0),       // 7: hub.v1.NotificationChannel
+	(TriggerType)(0),               // 8: hub.v1.TriggerType
+	(FileFormat)(0),                // 9: hub.v1.FileFormat
+	(PIIPosture)(0),                // 10: hub.v1.PIIPosture
+	(DetectionMode)(0),             // 11: hub.v1.DetectionMode
+	(SourceOrigin)(0),              // 12: hub.v1.SourceOrigin
+	(SLAGapCode)(0),                // 13: hub.v1.SLAGapCode
+	(ReachabilityStatus)(0),        // 14: hub.v1.ReachabilityStatus
+	(*ProductManifest)(nil),        // 15: hub.v1.ProductManifest
+	(*TermsOfUse)(nil),             // 16: hub.v1.TermsOfUse
+	(*Context)(nil),                // 17: hub.v1.Context
+	(*VerifiedStatement)(nil),      // 18: hub.v1.VerifiedStatement
+	(*TransformPort)(nil),          // 19: hub.v1.TransformPort
+	(*ImportDemand)(nil),           // 20: hub.v1.ImportDemand
+	(*SLA)(nil),                    // 21: hub.v1.SLA
+	(*SLAExemption)(nil),           // 22: hub.v1.SLAExemption
+	(*IngestionConfig)(nil),        // 23: hub.v1.IngestionConfig
+	(*ProductStatus)(nil),          // 24: hub.v1.ProductStatus
+	(*Health)(nil),                 // 25: hub.v1.Health
+	(*ProductMeta)(nil),            // 26: hub.v1.ProductMeta
+	(*FinOpsConfig)(nil),           // 27: hub.v1.FinOpsConfig
+	(*Owner)(nil),                  // 28: hub.v1.Owner
+	(*InputPort)(nil),              // 29: hub.v1.InputPort
+	(*OutputPort)(nil),             // 30: hub.v1.OutputPort
+	(*FieldMonitoringConfig)(nil),  // 31: hub.v1.FieldMonitoringConfig
+	(*OutputMonitoringConfig)(nil), // 32: hub.v1.OutputMonitoringConfig
+	(*PhysicalConfig)(nil),         // 33: hub.v1.PhysicalConfig
+	(*BigQueryConfig)(nil),         // 34: hub.v1.BigQueryConfig
+	(*ContractPointer)(nil),        // 35: hub.v1.ContractPointer
+	(*Definition)(nil),             // 36: hub.v1.Definition
+	(*SubscriptionRule)(nil),       // 37: hub.v1.SubscriptionRule
+	(*Subscriber)(nil),             // 38: hub.v1.Subscriber
+	(*Webhook)(nil),                // 39: hub.v1.Webhook
+	(*FileConfig)(nil),             // 40: hub.v1.FileConfig
+	(*BreakingChange)(nil),         // 41: hub.v1.BreakingChange
+	(*AssetExemption)(nil),         // 42: hub.v1.AssetExemption
+	(*NodeState)(nil),              // 43: hub.v1.NodeState
+	(*SLAGap)(nil),                 // 44: hub.v1.SLAGap
+	(*ConsumerDriver)(nil),         // 45: hub.v1.ConsumerDriver
+	(*ReachabilityReport)(nil),     // 46: hub.v1.ReachabilityReport
+	(*BrokenChainReport)(nil),      // 47: hub.v1.BrokenChainReport
+	(*HighFanInAsset)(nil),         // 48: hub.v1.HighFanInAsset
+	(*ZeroConsumerCandidate)(nil),  // 49: hub.v1.ZeroConsumerCandidate
+	(*TopologySignals)(nil),        // 50: hub.v1.TopologySignals
+	nil,                            // 51: hub.v1.TransformPort.OptionsEntry
+	nil,                            // 52: hub.v1.ImportDemand.SemanticFingerprintsEntry
+	nil,                            // 53: hub.v1.Health.MetadataEntry
+	nil,                            // 54: hub.v1.ProductMeta.LabelsEntry
+	nil,                            // 55: hub.v1.FinOpsConfig.LabelsEntry
+	nil,                            // 56: hub.v1.OutputMonitoringConfig.FieldsEntry
+	nil,                            // 57: hub.v1.BigQueryConfig.PolicyTagsEntry
+	nil,                            // 58: hub.v1.BigQueryConfig.MaskingRulesEntry
+	(*timestamppb.Timestamp)(nil),  // 59: google.protobuf.Timestamp
+	(HealthState)(0),               // 60: hub.v1.HealthState
+	(*durationpb.Duration)(nil),    // 61: google.protobuf.Duration
 }
 var file_hub_v1_manifest_proto_depIdxs = []int32{
 	26, // 0: hub.v1.ProductManifest.meta:type_name -> hub.v1.ProductMeta
-	28, // 1: hub.v1.ProductManifest.input_ports:type_name -> hub.v1.InputPort
-	29, // 2: hub.v1.ProductManifest.output_ports:type_name -> hub.v1.OutputPort
-	35, // 3: hub.v1.ProductManifest.subscribers:type_name -> hub.v1.Subscriber
-	36, // 4: hub.v1.ProductManifest.webhooks:type_name -> hub.v1.Webhook
-	37, // 5: hub.v1.ProductManifest.files:type_name -> hub.v1.FileConfig
+	29, // 1: hub.v1.ProductManifest.input_ports:type_name -> hub.v1.InputPort
+	30, // 2: hub.v1.ProductManifest.output_ports:type_name -> hub.v1.OutputPort
+	38, // 3: hub.v1.ProductManifest.subscribers:type_name -> hub.v1.Subscriber
+	39, // 4: hub.v1.ProductManifest.webhooks:type_name -> hub.v1.Webhook
+	40, // 5: hub.v1.ProductManifest.files:type_name -> hub.v1.FileConfig
 	24, // 6: hub.v1.ProductManifest.status:type_name -> hub.v1.ProductStatus
 	23, // 7: hub.v1.ProductManifest.ingestion:type_name -> hub.v1.IngestionConfig
 	21, // 8: hub.v1.ProductManifest.sla:type_name -> hub.v1.SLA
@@ -4496,70 +4864,75 @@ var file_hub_v1_manifest_proto_depIdxs = []int32{
 	16, // 12: hub.v1.ProductManifest.terms_of_use:type_name -> hub.v1.TermsOfUse
 	17, // 13: hub.v1.ProductManifest.ai_context:type_name -> hub.v1.Context
 	18, // 14: hub.v1.Context.verified_statements:type_name -> hub.v1.VerifiedStatement
-	48, // 15: hub.v1.TransformPort.options:type_name -> hub.v1.TransformPort.OptionsEntry
+	51, // 15: hub.v1.TransformPort.options:type_name -> hub.v1.TransformPort.OptionsEntry
 	2,  // 16: hub.v1.ImportDemand.min_sla_tier:type_name -> hub.v1.SLATier
 	1,  // 17: hub.v1.ImportDemand.expected_lens:type_name -> hub.v1.LensType
-	49, // 18: hub.v1.ImportDemand.semantic_fingerprints:type_name -> hub.v1.ImportDemand.SemanticFingerprintsEntry
+	52, // 18: hub.v1.ImportDemand.semantic_fingerprints:type_name -> hub.v1.ImportDemand.SemanticFingerprintsEntry
 	2,  // 19: hub.v1.SLA.tier:type_name -> hub.v1.SLATier
 	22, // 20: hub.v1.SLA.exemptions:type_name -> hub.v1.SLAExemption
 	3,  // 21: hub.v1.ProductStatus.sync_status:type_name -> hub.v1.SyncStatus
-	54, // 22: hub.v1.ProductStatus.last_synced_at:type_name -> google.protobuf.Timestamp
+	59, // 22: hub.v1.ProductStatus.last_synced_at:type_name -> google.protobuf.Timestamp
 	25, // 23: hub.v1.ProductStatus.health:type_name -> hub.v1.Health
-	55, // 24: hub.v1.Health.state:type_name -> hub.v1.HealthState
-	54, // 25: hub.v1.Health.last_updated_at:type_name -> google.protobuf.Timestamp
-	50, // 26: hub.v1.Health.metadata:type_name -> hub.v1.Health.MetadataEntry
-	27, // 27: hub.v1.ProductMeta.owner:type_name -> hub.v1.Owner
-	51, // 28: hub.v1.ProductMeta.labels:type_name -> hub.v1.ProductMeta.LabelsEntry
+	60, // 24: hub.v1.Health.state:type_name -> hub.v1.HealthState
+	59, // 25: hub.v1.Health.last_updated_at:type_name -> google.protobuf.Timestamp
+	53, // 26: hub.v1.Health.metadata:type_name -> hub.v1.Health.MetadataEntry
+	28, // 27: hub.v1.ProductMeta.owner:type_name -> hub.v1.Owner
+	54, // 28: hub.v1.ProductMeta.labels:type_name -> hub.v1.ProductMeta.LabelsEntry
 	4,  // 29: hub.v1.ProductMeta.archetype:type_name -> hub.v1.ProductArchetype
-	32, // 30: hub.v1.InputPort.contract:type_name -> hub.v1.ContractPointer
-	20, // 31: hub.v1.InputPort.demand:type_name -> hub.v1.ImportDemand
-	32, // 32: hub.v1.OutputPort.contract:type_name -> hub.v1.ContractPointer
-	5,  // 33: hub.v1.OutputPort.provisioning_policy:type_name -> hub.v1.ProvisioningPolicy
-	30, // 34: hub.v1.OutputPort.physical:type_name -> hub.v1.PhysicalConfig
-	21, // 35: hub.v1.OutputPort.effective_sla:type_name -> hub.v1.SLA
-	1,  // 36: hub.v1.OutputPort.lens:type_name -> hub.v1.LensType
-	0,  // 37: hub.v1.OutputPort.lifecycle_status:type_name -> hub.v1.LifecycleStatus
-	16, // 38: hub.v1.OutputPort.terms_of_use:type_name -> hub.v1.TermsOfUse
-	17, // 39: hub.v1.OutputPort.ai_context:type_name -> hub.v1.Context
-	31, // 40: hub.v1.PhysicalConfig.bigquery:type_name -> hub.v1.BigQueryConfig
-	56, // 41: hub.v1.BigQueryConfig.partition_expiration:type_name -> google.protobuf.Duration
-	52, // 42: hub.v1.BigQueryConfig.policy_tags:type_name -> hub.v1.BigQueryConfig.PolicyTagsEntry
-	53, // 43: hub.v1.BigQueryConfig.masking_rules:type_name -> hub.v1.BigQueryConfig.MaskingRulesEntry
-	33, // 44: hub.v1.ContractPointer.definition:type_name -> hub.v1.Definition
-	8,  // 45: hub.v1.SubscriptionRule.trigger:type_name -> hub.v1.TriggerType
-	6,  // 46: hub.v1.Subscriber.notification_level:type_name -> hub.v1.NotificationLevel
-	34, // 47: hub.v1.Subscriber.rules:type_name -> hub.v1.SubscriptionRule
-	7,  // 48: hub.v1.Subscriber.channel:type_name -> hub.v1.NotificationChannel
-	32, // 49: hub.v1.Webhook.contract:type_name -> hub.v1.ContractPointer
-	9,  // 50: hub.v1.FileConfig.format:type_name -> hub.v1.FileFormat
-	32, // 51: hub.v1.FileConfig.contract:type_name -> hub.v1.ContractPointer
-	54, // 52: hub.v1.AssetExemption.created_at:type_name -> google.protobuf.Timestamp
-	2,  // 53: hub.v1.NodeState.tier:type_name -> hub.v1.SLATier
-	10, // 54: hub.v1.NodeState.pii_posture:type_name -> hub.v1.PIIPosture
-	11, // 55: hub.v1.NodeState.detection_mode:type_name -> hub.v1.DetectionMode
-	12, // 56: hub.v1.NodeState.source_origin:type_name -> hub.v1.SourceOrigin
-	39, // 57: hub.v1.NodeState.exemptions:type_name -> hub.v1.AssetExemption
-	54, // 58: hub.v1.NodeState.updated_at:type_name -> google.protobuf.Timestamp
-	54, // 59: hub.v1.NodeState.deleted_at:type_name -> google.protobuf.Timestamp
-	13, // 60: hub.v1.SLAGap.code:type_name -> hub.v1.SLAGapCode
-	2,  // 61: hub.v1.SLAGap.declared_tier:type_name -> hub.v1.SLATier
-	2,  // 62: hub.v1.SLAGap.implied_tier:type_name -> hub.v1.SLATier
-	39, // 63: hub.v1.SLAGap.expired_exemptions:type_name -> hub.v1.AssetExemption
-	2,  // 64: hub.v1.ConsumerDriver.required_tier:type_name -> hub.v1.SLATier
-	2,  // 65: hub.v1.ReachabilityReport.tier:type_name -> hub.v1.SLATier
-	14, // 66: hub.v1.ReachabilityReport.status:type_name -> hub.v1.ReachabilityStatus
-	2,  // 67: hub.v1.BrokenChainReport.highest_affected_tier:type_name -> hub.v1.SLATier
-	2,  // 68: hub.v1.HighFanInAsset.declared_tier:type_name -> hub.v1.SLATier
-	2,  // 69: hub.v1.HighFanInAsset.implied_tier:type_name -> hub.v1.SLATier
-	54, // 70: hub.v1.ZeroConsumerCandidate.last_observed_at:type_name -> google.protobuf.Timestamp
-	2,  // 71: hub.v1.ZeroConsumerCandidate.declared_tier:type_name -> hub.v1.SLATier
-	45, // 72: hub.v1.TopologySignals.high_fan_in_assets:type_name -> hub.v1.HighFanInAsset
-	46, // 73: hub.v1.TopologySignals.zero_consumer_candidates:type_name -> hub.v1.ZeroConsumerCandidate
-	74, // [74:74] is the sub-list for method output_type
-	74, // [74:74] is the sub-list for method input_type
-	74, // [74:74] is the sub-list for extension type_name
-	74, // [74:74] is the sub-list for extension extendee
-	0,  // [0:74] is the sub-list for field type_name
+	27, // 30: hub.v1.ProductMeta.finops:type_name -> hub.v1.FinOpsConfig
+	55, // 31: hub.v1.FinOpsConfig.labels:type_name -> hub.v1.FinOpsConfig.LabelsEntry
+	35, // 32: hub.v1.InputPort.contract:type_name -> hub.v1.ContractPointer
+	20, // 33: hub.v1.InputPort.demand:type_name -> hub.v1.ImportDemand
+	35, // 34: hub.v1.OutputPort.contract:type_name -> hub.v1.ContractPointer
+	5,  // 35: hub.v1.OutputPort.provisioning_policy:type_name -> hub.v1.ProvisioningPolicy
+	33, // 36: hub.v1.OutputPort.physical:type_name -> hub.v1.PhysicalConfig
+	21, // 37: hub.v1.OutputPort.effective_sla:type_name -> hub.v1.SLA
+	1,  // 38: hub.v1.OutputPort.lens:type_name -> hub.v1.LensType
+	0,  // 39: hub.v1.OutputPort.lifecycle_status:type_name -> hub.v1.LifecycleStatus
+	16, // 40: hub.v1.OutputPort.terms_of_use:type_name -> hub.v1.TermsOfUse
+	17, // 41: hub.v1.OutputPort.ai_context:type_name -> hub.v1.Context
+	32, // 42: hub.v1.OutputPort.monitoring:type_name -> hub.v1.OutputMonitoringConfig
+	56, // 43: hub.v1.OutputMonitoringConfig.fields:type_name -> hub.v1.OutputMonitoringConfig.FieldsEntry
+	34, // 44: hub.v1.PhysicalConfig.bigquery:type_name -> hub.v1.BigQueryConfig
+	61, // 45: hub.v1.BigQueryConfig.partition_expiration:type_name -> google.protobuf.Duration
+	57, // 46: hub.v1.BigQueryConfig.policy_tags:type_name -> hub.v1.BigQueryConfig.PolicyTagsEntry
+	58, // 47: hub.v1.BigQueryConfig.masking_rules:type_name -> hub.v1.BigQueryConfig.MaskingRulesEntry
+	36, // 48: hub.v1.ContractPointer.definition:type_name -> hub.v1.Definition
+	8,  // 49: hub.v1.SubscriptionRule.trigger:type_name -> hub.v1.TriggerType
+	6,  // 50: hub.v1.Subscriber.notification_level:type_name -> hub.v1.NotificationLevel
+	37, // 51: hub.v1.Subscriber.rules:type_name -> hub.v1.SubscriptionRule
+	7,  // 52: hub.v1.Subscriber.channel:type_name -> hub.v1.NotificationChannel
+	35, // 53: hub.v1.Webhook.contract:type_name -> hub.v1.ContractPointer
+	9,  // 54: hub.v1.FileConfig.format:type_name -> hub.v1.FileFormat
+	35, // 55: hub.v1.FileConfig.contract:type_name -> hub.v1.ContractPointer
+	59, // 56: hub.v1.AssetExemption.created_at:type_name -> google.protobuf.Timestamp
+	2,  // 57: hub.v1.NodeState.tier:type_name -> hub.v1.SLATier
+	10, // 58: hub.v1.NodeState.pii_posture:type_name -> hub.v1.PIIPosture
+	11, // 59: hub.v1.NodeState.detection_mode:type_name -> hub.v1.DetectionMode
+	12, // 60: hub.v1.NodeState.source_origin:type_name -> hub.v1.SourceOrigin
+	42, // 61: hub.v1.NodeState.exemptions:type_name -> hub.v1.AssetExemption
+	59, // 62: hub.v1.NodeState.updated_at:type_name -> google.protobuf.Timestamp
+	59, // 63: hub.v1.NodeState.deleted_at:type_name -> google.protobuf.Timestamp
+	13, // 64: hub.v1.SLAGap.code:type_name -> hub.v1.SLAGapCode
+	2,  // 65: hub.v1.SLAGap.declared_tier:type_name -> hub.v1.SLATier
+	2,  // 66: hub.v1.SLAGap.implied_tier:type_name -> hub.v1.SLATier
+	42, // 67: hub.v1.SLAGap.expired_exemptions:type_name -> hub.v1.AssetExemption
+	2,  // 68: hub.v1.ConsumerDriver.required_tier:type_name -> hub.v1.SLATier
+	2,  // 69: hub.v1.ReachabilityReport.tier:type_name -> hub.v1.SLATier
+	14, // 70: hub.v1.ReachabilityReport.status:type_name -> hub.v1.ReachabilityStatus
+	2,  // 71: hub.v1.BrokenChainReport.highest_affected_tier:type_name -> hub.v1.SLATier
+	2,  // 72: hub.v1.HighFanInAsset.declared_tier:type_name -> hub.v1.SLATier
+	2,  // 73: hub.v1.HighFanInAsset.implied_tier:type_name -> hub.v1.SLATier
+	59, // 74: hub.v1.ZeroConsumerCandidate.last_observed_at:type_name -> google.protobuf.Timestamp
+	2,  // 75: hub.v1.ZeroConsumerCandidate.declared_tier:type_name -> hub.v1.SLATier
+	48, // 76: hub.v1.TopologySignals.high_fan_in_assets:type_name -> hub.v1.HighFanInAsset
+	49, // 77: hub.v1.TopologySignals.zero_consumer_candidates:type_name -> hub.v1.ZeroConsumerCandidate
+	31, // 78: hub.v1.OutputMonitoringConfig.FieldsEntry.value:type_name -> hub.v1.FieldMonitoringConfig
+	79, // [79:79] is the sub-list for method output_type
+	79, // [79:79] is the sub-list for method input_type
+	79, // [79:79] is the sub-list for extension type_name
+	79, // [79:79] is the sub-list for extension extendee
+	0,  // [0:79] is the sub-list for field type_name
 }
 
 func init() { file_hub_v1_manifest_proto_init() }
@@ -4568,13 +4941,15 @@ func file_hub_v1_manifest_proto_init() {
 		return
 	}
 	file_hub_v1_health_proto_init()
+	file_hub_v1_manifest_proto_msgTypes[16].OneofWrappers = []any{}
+	file_hub_v1_manifest_proto_msgTypes[17].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hub_v1_manifest_proto_rawDesc), len(file_hub_v1_manifest_proto_rawDesc)),
 			NumEnums:      15,
-			NumMessages:   39,
+			NumMessages:   44,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

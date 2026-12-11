@@ -1824,3 +1824,306 @@ var _ interface {
 } = TrafficLightValidationError{}
 
 var _TrafficLight_Urn_Pattern = regexp.MustCompile("^urn:supercargo:[a-z0-9-]+:[a-z0-9_-]+:[a-z0-9.-]+(:[a-z0-9_.-]+)*$")
+
+// Validate checks the field values on AnomalyFeedback with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *AnomalyFeedback) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on AnomalyFeedback with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// AnomalyFeedbackMultiError, or nil if none found.
+func (m *AnomalyFeedback) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *AnomalyFeedback) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetFeedbackId()) < 1 {
+		err := AnomalyFeedbackValidationError{
+			field:  "FeedbackId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	// no validation rules for IncidentId
+
+	if utf8.RuneCountInString(m.GetAssetUrn()) < 1 {
+		err := AnomalyFeedbackValidationError{
+			field:  "AssetUrn",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	// no validation rules for ProductUrn
+
+	// no validation rules for FieldName
+
+	// no validation rules for StatType
+
+	// no validation rules for Grain
+
+	if _, ok := AnomalyClassification_name[int32(m.GetClassification())]; !ok {
+		err := AnomalyFeedbackValidationError{
+			field:  "Classification",
+			reason: "value must be one of the defined enum values",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if _, ok := AnomalyRootCauseCategory_name[int32(m.GetRootCauseCategory())]; !ok {
+		err := AnomalyFeedbackValidationError{
+			field:  "RootCauseCategory",
+			reason: "value must be one of the defined enum values",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if utf8.RuneCountInString(m.GetReason()) > 2000 {
+		err := AnomalyFeedbackValidationError{
+			field:  "Reason",
+			reason: "value length must be at most 2000 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	// no validation rules for Actor
+
+	// no validation rules for Source
+
+	// no validation rules for LinkedSnapshotId
+
+	if all {
+		switch v := interface{}(m.GetWindowStart()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, AnomalyFeedbackValidationError{
+					field:  "WindowStart",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, AnomalyFeedbackValidationError{
+					field:  "WindowStart",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetWindowStart()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return AnomalyFeedbackValidationError{
+				field:  "WindowStart",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetWindowEnd()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, AnomalyFeedbackValidationError{
+					field:  "WindowEnd",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, AnomalyFeedbackValidationError{
+					field:  "WindowEnd",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetWindowEnd()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return AnomalyFeedbackValidationError{
+				field:  "WindowEnd",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if m.GetTimeToAckSec() < 0 {
+		err := AnomalyFeedbackValidationError{
+			field:  "TimeToAckSec",
+			reason: "value must be greater than or equal to 0",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if m.GetMttrSec() < 0 {
+		err := AnomalyFeedbackValidationError{
+			field:  "MttrSec",
+			reason: "value must be greater than or equal to 0",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if m.GetFalseAlarmCount() < 0 {
+		err := AnomalyFeedbackValidationError{
+			field:  "FalseAlarmCount",
+			reason: "value must be greater than or equal to 0",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if all {
+		switch v := interface{}(m.GetSubmittedAt()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, AnomalyFeedbackValidationError{
+					field:  "SubmittedAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, AnomalyFeedbackValidationError{
+					field:  "SubmittedAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetSubmittedAt()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return AnomalyFeedbackValidationError{
+				field:  "SubmittedAt",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if m.ThresholdBefore != nil {
+		// no validation rules for ThresholdBefore
+	}
+
+	if m.ThresholdAfter != nil {
+		// no validation rules for ThresholdAfter
+	}
+
+	if m.MinRelDeltaPctAfter != nil {
+		// no validation rules for MinRelDeltaPctAfter
+	}
+
+	if len(errors) > 0 {
+		return AnomalyFeedbackMultiError(errors)
+	}
+
+	return nil
+}
+
+// AnomalyFeedbackMultiError is an error wrapping multiple validation errors
+// returned by AnomalyFeedback.ValidateAll() if the designated constraints
+// aren't met.
+type AnomalyFeedbackMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m AnomalyFeedbackMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m AnomalyFeedbackMultiError) AllErrors() []error { return m }
+
+// AnomalyFeedbackValidationError is the validation error returned by
+// AnomalyFeedback.Validate if the designated constraints aren't met.
+type AnomalyFeedbackValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e AnomalyFeedbackValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e AnomalyFeedbackValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e AnomalyFeedbackValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e AnomalyFeedbackValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e AnomalyFeedbackValidationError) ErrorName() string { return "AnomalyFeedbackValidationError" }
+
+// Error satisfies the builtin error interface
+func (e AnomalyFeedbackValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sAnomalyFeedback.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = AnomalyFeedbackValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = AnomalyFeedbackValidationError{}

@@ -79,6 +79,9 @@ const (
 	HubService_GetAssetIncident_FullMethodName         = "/hub.v1.HubService/GetAssetIncident"
 	HubService_AcknowledgeIncident_FullMethodName      = "/hub.v1.HubService/AcknowledgeIncident"
 	HubService_CloseIncident_FullMethodName            = "/hub.v1.HubService/CloseIncident"
+	HubService_ListMonitoringTargets_FullMethodName    = "/hub.v1.HubService/ListMonitoringTargets"
+	HubService_SubmitAnomalyFeedback_FullMethodName    = "/hub.v1.HubService/SubmitAnomalyFeedback"
+	HubService_ListAnomalyFeedback_FullMethodName      = "/hub.v1.HubService/ListAnomalyFeedback"
 )
 
 // HubServiceClient is the client API for HubService service.
@@ -208,6 +211,12 @@ type HubServiceClient interface {
 	AcknowledgeIncident(ctx context.Context, in *AcknowledgeIncidentRequest, opts ...grpc.CallOption) (*AcknowledgeIncidentResponse, error)
 	// Manually closes an open or acknowledged incident interval with an audited resolution and reason.
 	CloseIncident(ctx context.Context, in *CloseIncidentRequest, opts ...grpc.CallOption) (*CloseIncidentResponse, error)
+	// Lists enabled time-series anomaly monitoring targets enriched with effective governance state.
+	ListMonitoringTargets(ctx context.Context, in *ListMonitoringTargetsRequest, opts ...grpc.CallOption) (*ListMonitoringTargetsResponse, error)
+	// Submits structured operator or agent feedback for an anomaly incident or monitored asset.
+	SubmitAnomalyFeedback(ctx context.Context, in *SubmitAnomalyFeedbackRequest, opts ...grpc.CallOption) (*SubmitAnomalyFeedbackResponse, error)
+	// Lists recorded anomaly feedback entries filtered by asset URN, incident ID, or classification.
+	ListAnomalyFeedback(ctx context.Context, in *ListAnomalyFeedbackRequest, opts ...grpc.CallOption) (*ListAnomalyFeedbackResponse, error)
 }
 
 type hubServiceClient struct {
@@ -820,6 +829,36 @@ func (c *hubServiceClient) CloseIncident(ctx context.Context, in *CloseIncidentR
 	return out, nil
 }
 
+func (c *hubServiceClient) ListMonitoringTargets(ctx context.Context, in *ListMonitoringTargetsRequest, opts ...grpc.CallOption) (*ListMonitoringTargetsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListMonitoringTargetsResponse)
+	err := c.cc.Invoke(ctx, HubService_ListMonitoringTargets_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *hubServiceClient) SubmitAnomalyFeedback(ctx context.Context, in *SubmitAnomalyFeedbackRequest, opts ...grpc.CallOption) (*SubmitAnomalyFeedbackResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SubmitAnomalyFeedbackResponse)
+	err := c.cc.Invoke(ctx, HubService_SubmitAnomalyFeedback_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *hubServiceClient) ListAnomalyFeedback(ctx context.Context, in *ListAnomalyFeedbackRequest, opts ...grpc.CallOption) (*ListAnomalyFeedbackResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAnomalyFeedbackResponse)
+	err := c.cc.Invoke(ctx, HubService_ListAnomalyFeedback_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // HubServiceServer is the server API for HubService service.
 // All implementations must embed UnimplementedHubServiceServer
 // for forward compatibility.
@@ -947,6 +986,12 @@ type HubServiceServer interface {
 	AcknowledgeIncident(context.Context, *AcknowledgeIncidentRequest) (*AcknowledgeIncidentResponse, error)
 	// Manually closes an open or acknowledged incident interval with an audited resolution and reason.
 	CloseIncident(context.Context, *CloseIncidentRequest) (*CloseIncidentResponse, error)
+	// Lists enabled time-series anomaly monitoring targets enriched with effective governance state.
+	ListMonitoringTargets(context.Context, *ListMonitoringTargetsRequest) (*ListMonitoringTargetsResponse, error)
+	// Submits structured operator or agent feedback for an anomaly incident or monitored asset.
+	SubmitAnomalyFeedback(context.Context, *SubmitAnomalyFeedbackRequest) (*SubmitAnomalyFeedbackResponse, error)
+	// Lists recorded anomaly feedback entries filtered by asset URN, incident ID, or classification.
+	ListAnomalyFeedback(context.Context, *ListAnomalyFeedbackRequest) (*ListAnomalyFeedbackResponse, error)
 	mustEmbedUnimplementedHubServiceServer()
 }
 
@@ -1136,6 +1181,15 @@ func (UnimplementedHubServiceServer) AcknowledgeIncident(context.Context, *Ackno
 }
 func (UnimplementedHubServiceServer) CloseIncident(context.Context, *CloseIncidentRequest) (*CloseIncidentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CloseIncident not implemented")
+}
+func (UnimplementedHubServiceServer) ListMonitoringTargets(context.Context, *ListMonitoringTargetsRequest) (*ListMonitoringTargetsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListMonitoringTargets not implemented")
+}
+func (UnimplementedHubServiceServer) SubmitAnomalyFeedback(context.Context, *SubmitAnomalyFeedbackRequest) (*SubmitAnomalyFeedbackResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SubmitAnomalyFeedback not implemented")
+}
+func (UnimplementedHubServiceServer) ListAnomalyFeedback(context.Context, *ListAnomalyFeedbackRequest) (*ListAnomalyFeedbackResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListAnomalyFeedback not implemented")
 }
 func (UnimplementedHubServiceServer) mustEmbedUnimplementedHubServiceServer() {}
 func (UnimplementedHubServiceServer) testEmbeddedByValue()                    {}
@@ -2238,6 +2292,60 @@ func _HubService_CloseIncident_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _HubService_ListMonitoringTargets_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListMonitoringTargetsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HubServiceServer).ListMonitoringTargets(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HubService_ListMonitoringTargets_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HubServiceServer).ListMonitoringTargets(ctx, req.(*ListMonitoringTargetsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _HubService_SubmitAnomalyFeedback_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SubmitAnomalyFeedbackRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HubServiceServer).SubmitAnomalyFeedback(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HubService_SubmitAnomalyFeedback_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HubServiceServer).SubmitAnomalyFeedback(ctx, req.(*SubmitAnomalyFeedbackRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _HubService_ListAnomalyFeedback_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAnomalyFeedbackRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HubServiceServer).ListAnomalyFeedback(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HubService_ListAnomalyFeedback_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HubServiceServer).ListAnomalyFeedback(ctx, req.(*ListAnomalyFeedbackRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // HubService_ServiceDesc is the grpc.ServiceDesc for HubService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -2484,6 +2592,18 @@ var HubService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CloseIncident",
 			Handler:    _HubService_CloseIncident_Handler,
+		},
+		{
+			MethodName: "ListMonitoringTargets",
+			Handler:    _HubService_ListMonitoringTargets_Handler,
+		},
+		{
+			MethodName: "SubmitAnomalyFeedback",
+			Handler:    _HubService_SubmitAnomalyFeedback_Handler,
+		},
+		{
+			MethodName: "ListAnomalyFeedback",
+			Handler:    _HubService_ListAnomalyFeedback_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

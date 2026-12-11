@@ -2,6 +2,7 @@ package clients_test
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net"
@@ -27,11 +28,61 @@ import (
 type mockVaultServer struct {
 	vaultv1.UnimplementedVaultServiceServer
 	mu                  sync.Mutex
+	tokenizeCalls       atomic.Int32
 	batchCalls          atomic.Int32
 	failCount           int32
 	chunkSizes          []int
 	overrideResp        *vaultv1.BatchTokenizeResponse
+	customTokenize      func(ctx context.Context, req *vaultv1.TokenizeRequest) (*vaultv1.TokenizeResponse, error)
 	customBatchTokenize func(ctx context.Context, req *vaultv1.BatchTokenizeRequest) (*vaultv1.BatchTokenizeResponse, error)
+}
+
+func mockEncryptedValues(fields []*vaultv1.EncryptFieldInput) []*vaultv1.EncryptedFieldOutput {
+	if len(fields) == 0 {
+		return nil
+	}
+	out := make([]*vaultv1.EncryptedFieldOutput, 0, len(fields))
+	for _, f := range fields {
+		if f == nil {
+			continue
+		}
+		payload := base64.StdEncoding.EncodeToString([]byte("cipher:" + f.Key + ":" + f.AadField))
+		out = append(out, &vaultv1.EncryptedFieldOutput{
+			Key:        f.Key,
+			Ciphertext: "enc:v1:" + payload,
+		})
+	}
+	return out
+}
+
+func (m *mockVaultServer) Tokenize(ctx context.Context, req *vaultv1.TokenizeRequest) (*vaultv1.TokenizeResponse, error) {
+	call := m.tokenizeCalls.Add(1)
+	if m.customTokenize != nil {
+		return m.customTokenize(ctx, req)
+	}
+	if call <= m.failCount {
+		return nil, status.Error(codes.ResourceExhausted, "quota exceeded temporarily")
+	}
+
+	tokens := make(map[string]string, len(req.Cascade)*2)
+	for idx, ident := range req.Cascade {
+		if ident == nil {
+			continue
+		}
+		tok := fmt.Sprintf("tok-single-%d", idx)
+		if ident.Urn != "" {
+			tokens[ident.Urn+":"+ident.Value] = tok
+		}
+		if _, exists := tokens[ident.Value]; !exists {
+			tokens[ident.Value] = tok
+		}
+	}
+
+	return &vaultv1.TokenizeResponse{
+		Tokens:          tokens,
+		IdSearchHash:    "hash-single",
+		EncryptedValues: mockEncryptedValues(req.EncryptFields),
+	}, nil
 }
 
 func (m *mockVaultServer) BatchTokenize(ctx context.Context, req *vaultv1.BatchTokenizeRequest) (*vaultv1.BatchTokenizeResponse, error) {
@@ -66,9 +117,10 @@ func (m *mockVaultServer) BatchTokenize(ctx context.Context, req *vaultv1.BatchT
 			}
 		}
 		results = append(results, &vaultv1.EntityCascadeResult{
-			ContextId:    c.ContextId,
-			Tokens:       tokens,
-			IdSearchHash: "hash-" + c.ContextId,
+			ContextId:       c.ContextId,
+			Tokens:          tokens,
+			IdSearchHash:    "hash-" + c.ContextId,
+			EncryptedValues: mockEncryptedValues(c.EncryptFields),
 		})
 	}
 
@@ -572,8 +624,8 @@ func startSubcutaneousVaultServer(t *testing.T, srv *mockVaultServer, expectedTo
 
 func TestVaultClient_Subcutaneous_DualAuthAndRedaction(t *testing.T) {
 	t.Parallel()
-	const validSecret = "super-valid-vault-token-905"
-	const invalidSecret = "bad-vault-secret-905"
+	const validAuthFixture = "super-valid-vault-token-905"
+	const invalidAuthFixture = "bad-vault-token-905"
 
 	t.Run("authenticated multi-identifier cascade with canonical 64-char hex HMAC tokens succeeds", func(t *testing.T) {
 		t.Parallel()
@@ -597,12 +649,12 @@ func TestVaultClient_Subcutaneous_DualAuthAndRedaction(t *testing.T) {
 				},
 			},
 		}
-		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
 
 		client, err := clients.NewVaultClient(
 			"bufnet",
 			clients.WithGRPCConn(conn),
-			clients.WithToken(validSecret),
+			clients.WithToken(validAuthFixture),
 			clients.WithMaxRetries(3),
 			clients.WithRetryDelay(5*time.Millisecond),
 		)
@@ -632,12 +684,12 @@ func TestVaultClient_Subcutaneous_DualAuthAndRedaction(t *testing.T) {
 	t.Run("unauthenticated request fails closed in 1 call and redacts Bearer secret", func(t *testing.T) {
 		t.Parallel()
 		mockSrv := &mockVaultServer{}
-		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
 
 		client, err := clients.NewVaultClient(
 			"bufnet",
 			clients.WithGRPCConn(conn),
-			clients.WithToken(invalidSecret),
+			clients.WithToken(invalidAuthFixture),
 			clients.WithMaxRetries(3),
 			clients.WithRetryDelay(5*time.Millisecond),
 		)
@@ -662,16 +714,16 @@ func TestVaultClient_Subcutaneous_DualAuthAndRedaction(t *testing.T) {
 		assert.Equal(t, int32(1), interceptorCalls.Load(), "codes.Unauthenticated must not be retried")
 		assert.Equal(t, int32(0), mockSrv.batchCalls.Load())
 		assert.Contains(t, err.Error(), "Bearer [REDACTED]")
-		assert.NotContains(t, err.Error(), invalidSecret)
+		assert.NotContains(t, err.Error(), invalidAuthFixture)
 		for unwrapped := err; unwrapped != nil; unwrapped = errors.Unwrap(unwrapped) {
-			assert.NotContains(t, unwrapped.Error(), invalidSecret)
+			assert.NotContains(t, unwrapped.Error(), invalidAuthFixture)
 		}
 	})
 
 	t.Run("missing auth metadata fails closed with codes.Unauthenticated in 1 call", func(t *testing.T) {
 		t.Parallel()
 		mockSrv := &mockVaultServer{}
-		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
 
 		client, err := clients.NewVaultClient(
 			"bufnet",
@@ -702,15 +754,15 @@ func TestVaultClient_Subcutaneous_DualAuthAndRedaction(t *testing.T) {
 
 	t.Run("tokenProvider error redacts Bearer secret and preserves context sentinel without leaking secret in %w chain", func(t *testing.T) {
 		t.Parallel()
-		const providerSecret = "provider-leak-secret-905"
+		const providerAuthFixture = "provider-leak-fixture-905"
 		mockSrv := &mockVaultServer{}
-		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
 
 		client, err := clients.NewVaultClient(
 			"bufnet",
 			clients.WithGRPCConn(conn),
 			clients.WithTokenProvider(func(ctx context.Context) (string, error) {
-				return "", fmt.Errorf("oauth refresh failed for Bearer %s: %w", providerSecret, context.DeadlineExceeded)
+				return "", fmt.Errorf("oauth refresh failed for Bearer %s: %w", providerAuthFixture, context.DeadlineExceeded)
 			}),
 		)
 		require.NoError(t, err)
@@ -731,16 +783,16 @@ func TestVaultClient_Subcutaneous_DualAuthAndRedaction(t *testing.T) {
 		assert.Equal(t, int32(0), interceptorCalls.Load())
 		assert.True(t, errors.Is(err, context.DeadlineExceeded), "expected context.DeadlineExceeded to be preserved")
 		assert.Contains(t, err.Error(), "Bearer [REDACTED]")
-		assert.NotContains(t, err.Error(), providerSecret)
+		assert.NotContains(t, err.Error(), providerAuthFixture)
 		for unwrapped := err; unwrapped != nil; unwrapped = errors.Unwrap(unwrapped) {
-			assert.NotContains(t, unwrapped.Error(), providerSecret)
+			assert.NotContains(t, unwrapped.Error(), providerAuthFixture)
 		}
 	})
 }
 
 func TestVaultClient_Subcutaneous_PerIdentifierFailClosed(t *testing.T) {
 	t.Parallel()
-	const validSecret = "valid-vault-token-905"
+	const validAuthFixture = "valid-vault-token-905"
 
 	tests := []struct {
 		name           string
@@ -972,12 +1024,12 @@ func TestVaultClient_Subcutaneous_PerIdentifierFailClosed(t *testing.T) {
 					},
 				},
 			}
-			conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validSecret)
+			conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
 
 			client, err := clients.NewVaultClient(
 				"bufnet",
 				clients.WithGRPCConn(conn),
-				clients.WithToken(validSecret),
+				clients.WithToken(validAuthFixture),
 				clients.WithMaxRetries(3),
 				clients.WithRetryDelay(5*time.Millisecond),
 			)
@@ -1429,5 +1481,939 @@ func TestVaultClient_Subcutaneous_PerAttemptAuthRefreshAndRedaction(t *testing.T
 			assert.NotContains(t, err.Error(), tok2)
 			assert.NotContains(t, err.Error(), "[REDACTED]0")
 		})
+	})
+}
+
+func TestVaultClient_Subcutaneous_TokenizeAndBatchEncryptFields(t *testing.T) {
+	t.Parallel()
+	const validAuthFixture = "valid-vault-token-1640"
+	const invalidAuthFixture = "bad-vault-token-1640"
+	const domainURN = "urn:supercargo:hub:identity_domain:default"
+
+	t.Run("Tokenize with EncryptFields succeeds and maps EncryptedValues by Key", func(t *testing.T) {
+		t.Parallel()
+		mockSrv := &mockVaultServer{}
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
+
+		client, err := clients.NewVaultClient(
+			"bufnet",
+			clients.WithGRPCConn(conn),
+			clients.WithToken(validAuthFixture),
+			clients.WithMaxRetries(3),
+			clients.WithRetryDelay(5*time.Millisecond),
+		)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = client.Close() })
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		res, err := client.Tokenize(
+			ctx,
+			domainURN,
+			[]*vaultv1.EntityIdentifier{
+				{Urn: "urn:supercargo:hub:entity:email", Value: "alice@example.com"},
+			},
+			clients.EncryptFieldInput{
+				Key:       "full_name",
+				AADField:  "full_name",
+				Plaintext: "Alice Example",
+			},
+			clients.EncryptFieldInput{
+				Key:       "notes",
+				AADField:  "notes",
+				Plaintext: "VIP customer",
+			},
+		)
+		require.NoError(t, err)
+		require.NotNil(t, res)
+		assert.Equal(t, int32(1), interceptorCalls.Load())
+		assert.Equal(t, int32(1), mockSrv.tokenizeCalls.Load())
+		assert.Equal(t, "tok-single-0", res.Tokens["urn:supercargo:hub:entity:email:alice@example.com"])
+		assert.Equal(t, "hash-single", res.IDSearchHash)
+		require.Len(t, res.EncryptedValues, 2)
+		assert.Equal(t, "enc:v1:"+base64.StdEncoding.EncodeToString([]byte("cipher:full_name:full_name")), res.EncryptedValues["full_name"])
+		assert.Equal(t, "enc:v1:"+base64.StdEncoding.EncodeToString([]byte("cipher:notes:notes")), res.EncryptedValues["notes"])
+	})
+
+	t.Run("BatchTokenize with EncryptFields returns validated EncryptedValues via EncryptedValuesMap", func(t *testing.T) {
+		t.Parallel()
+		mockSrv := &mockVaultServer{}
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
+
+		client, err := clients.NewVaultClient(
+			"bufnet",
+			clients.WithGRPCConn(conn),
+			clients.WithToken(validAuthFixture),
+			clients.WithMaxRetries(3),
+			clients.WithRetryDelay(5*time.Millisecond),
+		)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = client.Close() })
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		results, err := client.BatchTokenize(ctx, domainURN, []*vaultv1.EntityCascade{
+			{
+				ContextId: "ctx-enc-1",
+				Identifiers: []*vaultv1.EntityIdentifier{
+					{Urn: "urn:supercargo:hub:entity:email", Value: "bob@example.com"},
+				},
+				EncryptFields: []*vaultv1.EncryptFieldInput{
+					{Key: "address", AadField: "street_address", Plaintext: "123 Main St"},
+				},
+			},
+		})
+		require.NoError(t, err)
+		require.Len(t, results, 1)
+		assert.Equal(t, int32(1), interceptorCalls.Load())
+		assert.Equal(t, int32(1), mockSrv.batchCalls.Load())
+
+		encMap, err := clients.EncryptedValuesMap(results[0].EncryptedValues)
+		require.NoError(t, err)
+		assert.Equal(t, map[string]string{
+			"address": "enc:v1:" + base64.StdEncoding.EncodeToString([]byte("cipher:address:street_address")),
+		}, encMap)
+	})
+
+	t.Run("backwards compatible empty EncryptFields for Tokenize and BatchTokenize", func(t *testing.T) {
+		t.Parallel()
+		mockSrv := &mockVaultServer{}
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
+
+		client, err := clients.NewVaultClient(
+			"bufnet",
+			clients.WithGRPCConn(conn),
+			clients.WithToken(validAuthFixture),
+		)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = client.Close() })
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		tokRes, err := client.Tokenize(ctx, domainURN, []*vaultv1.EntityIdentifier{
+			{Urn: "urn:supercargo:hub:entity:email", Value: "carol@example.com"},
+		})
+		require.NoError(t, err)
+		require.NotNil(t, tokRes)
+		assert.NotNil(t, tokRes.EncryptedValues)
+		assert.Empty(t, tokRes.EncryptedValues)
+
+		batchRes, err := client.BatchTokenize(ctx, domainURN, []*vaultv1.EntityCascade{
+			{
+				ContextId: "ctx-legacy",
+				Identifiers: []*vaultv1.EntityIdentifier{
+					{Urn: "urn:supercargo:hub:entity:email", Value: "carol@example.com"},
+				},
+			},
+		})
+		require.NoError(t, err)
+		require.Len(t, batchRes, 1)
+		assert.Empty(t, batchRes[0].EncryptedValues)
+		assert.Equal(t, int32(2), interceptorCalls.Load())
+	})
+
+	t.Run("Tokenize dual-assertion auth fails closed in 1 interceptor call with Bearer redacted", func(t *testing.T) {
+		t.Parallel()
+		mockSrv := &mockVaultServer{}
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
+
+		client, err := clients.NewVaultClient(
+			"bufnet",
+			clients.WithGRPCConn(conn),
+			clients.WithToken(invalidAuthFixture),
+			clients.WithMaxRetries(3),
+			clients.WithRetryDelay(5*time.Millisecond),
+		)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = client.Close() })
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		_, err = client.Tokenize(ctx, domainURN, []*vaultv1.EntityIdentifier{
+			{Urn: "urn:supercargo:hub:entity:email", Value: "alice@example.com"},
+		}, clients.EncryptFieldInput{
+			Key:       "full_name",
+			AADField:  "full_name",
+			Plaintext: "Alice Secret",
+		})
+		require.Error(t, err)
+		st, ok := status.FromError(err)
+		require.True(t, ok, "expected gRPC status error, got: %v", err)
+		assert.Equal(t, codes.Unauthenticated, st.Code())
+		assert.Equal(t, int32(1), interceptorCalls.Load())
+		assert.Equal(t, int32(0), mockSrv.tokenizeCalls.Load())
+		assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+		assert.NotContains(t, err.Error(), invalidAuthFixture)
+		assert.NotContains(t, err.Error(), "Alice Secret")
+	})
+
+	t.Run("Tokenize missing auth metadata fails closed with codes.Unauthenticated in 1 call", func(t *testing.T) {
+		t.Parallel()
+		mockSrv := &mockVaultServer{}
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
+
+		client, err := clients.NewVaultClient(
+			"bufnet",
+			clients.WithGRPCConn(conn),
+			clients.WithMaxRetries(3),
+			clients.WithRetryDelay(5*time.Millisecond),
+		)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = client.Close() })
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		_, err = client.Tokenize(ctx, domainURN, []*vaultv1.EntityIdentifier{
+			{Urn: "urn:supercargo:hub:entity:email", Value: "alice@example.com"},
+		})
+		require.Error(t, err)
+		st, ok := status.FromError(err)
+		require.True(t, ok)
+		assert.Equal(t, codes.Unauthenticated, st.Code())
+		assert.Equal(t, int32(1), interceptorCalls.Load())
+		assert.Equal(t, int32(0), mockSrv.tokenizeCalls.Load())
+	})
+}
+
+func TestVaultClient_Subcutaneous_EncryptedValuesFailClosed(t *testing.T) {
+	t.Parallel()
+	const validAuthFixture = "valid-vault-token-1640-s2"
+	const domainURN = "urn:supercargo:hub:identity_domain:default"
+	validCipher := "enc:v1:" + base64.StdEncoding.EncodeToString([]byte("tink-aead-ciphertext-bytes"))
+
+	t.Run("scalar repeated canonical zero-value and UTF-8 strings succeed", func(t *testing.T) {
+		t.Parallel()
+		mockSrv := &mockVaultServer{}
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
+
+		client, err := clients.NewVaultClient(
+			"bufnet",
+			clients.WithGRPCConn(conn),
+			clients.WithToken(validAuthFixture),
+			clients.WithChunkSize(2),
+			clients.WithMaxRetries(3),
+			clients.WithRetryDelay(5*time.Millisecond),
+		)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = client.Close() })
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		// Scalar + canonical zero-value strings + UTF-8 on Tokenize
+		fields := []clients.EncryptFieldInput{
+			{Key: "empty_pt", AADField: "", Plaintext: ""},
+			{Key: "bool_false", AADField: "is_active", Plaintext: "false"},
+			{Key: "int_zero", AADField: "count", Plaintext: "0"},
+			{Key: "float_zero", AADField: "amount", Plaintext: "0.0"},
+			{Key: "utf8_text", AADField: "bio", Plaintext: "ÅÄÖ-日本語-text"},
+		}
+		tokRes, err := client.Tokenize(ctx, domainURN, []*vaultv1.EntityIdentifier{
+			{Urn: "urn:supercargo:hub:entity:email", Value: "canonical@example.com"},
+		}, fields...)
+		require.NoError(t, err)
+		require.Len(t, tokRes.EncryptedValues, len(fields))
+		for _, f := range fields {
+			assert.Contains(t, tokRes.EncryptedValues[f.Key], "enc:v1:")
+		}
+
+		// Multi-chunk BatchTokenize with repeated EncryptFields (3 cascades, chunkSize=2)
+		cascades := []*vaultv1.EntityCascade{
+			{
+				ContextId: "c1",
+				Identifiers: []*vaultv1.EntityIdentifier{
+					{Urn: "urn:supercargo:hub:entity:email", Value: "c1@example.com"},
+				},
+				EncryptFields: []*vaultv1.EncryptFieldInput{
+					{Key: "f1", AadField: "f1", Plaintext: "false"},
+					{Key: "f2", AadField: "f2", Plaintext: "0"},
+				},
+			},
+			{
+				ContextId: "c2",
+				Identifiers: []*vaultv1.EntityIdentifier{
+					{Urn: "urn:supercargo:hub:entity:email", Value: "c2@example.com"},
+				},
+				EncryptFields: []*vaultv1.EncryptFieldInput{
+					{Key: "f1", AadField: "f1", Plaintext: ""},
+				},
+			},
+			{
+				ContextId: "c3",
+				Identifiers: []*vaultv1.EntityIdentifier{
+					{Urn: "urn:supercargo:hub:entity:email", Value: "c3@example.com"},
+				},
+				EncryptFields: []*vaultv1.EncryptFieldInput{
+					{Key: "f1", AadField: "f1", Plaintext: "0.0"},
+				},
+			},
+		}
+		batchRes, err := client.BatchTokenize(ctx, domainURN, cascades)
+		require.NoError(t, err)
+		require.Len(t, batchRes, 3)
+		assert.Equal(t, int32(3), interceptorCalls.Load())
+		assert.Equal(t, int32(2), mockSrv.batchCalls.Load())
+		m0, err := clients.EncryptedValuesMap(batchRes[0].EncryptedValues)
+		require.NoError(t, err)
+		assert.Len(t, m0, 2)
+	})
+
+	t.Run("preflight invalid EncryptFields fails closed with 0 RPC calls", func(t *testing.T) {
+		t.Parallel()
+		tests := []struct {
+			name         string
+			tokenFields  []clients.EncryptFieldInput
+			batchCascade []*vaultv1.EntityCascade
+			forbiddenRaw string
+		}{
+			{
+				name: "blank key in Tokenize",
+				tokenFields: []clients.EncryptFieldInput{
+					{Key: "   \t", AADField: "col", Plaintext: "secret-pt-never-echo"},
+				},
+				forbiddenRaw: "secret-pt-never-echo",
+			},
+			{
+				name: "control char newline key in Tokenize",
+				tokenFields: []clients.EncryptFieldInput{
+					{Key: "bad\nkey", AADField: "col", Plaintext: "secret-pt-never-echo"},
+				},
+				forbiddenRaw: "bad\nkey",
+			},
+			{
+				name: "control char NUL key in Tokenize",
+				tokenFields: []clients.EncryptFieldInput{
+					{Key: "bad\x00key", AADField: "col", Plaintext: "secret-pt-never-echo"},
+				},
+				forbiddenRaw: "bad\x00key",
+			},
+			{
+				name: "duplicate request key in Tokenize",
+				tokenFields: []clients.EncryptFieldInput{
+					{Key: "dup_key", AADField: "a", Plaintext: "val1"},
+					{Key: "dup_key", AADField: "b", Plaintext: "val2"},
+				},
+			},
+			{
+				name: "nil EncryptFieldInput element in BatchTokenize",
+				batchCascade: []*vaultv1.EntityCascade{
+					{
+						ContextId:     "c-nil-ef",
+						EncryptFields: []*vaultv1.EncryptFieldInput{nil},
+					},
+				},
+			},
+			{
+				name: "duplicate request key in second BatchTokenize cascade aborts before chunk 1",
+				batchCascade: []*vaultv1.EntityCascade{
+					{
+						ContextId: "c-ok",
+						EncryptFields: []*vaultv1.EncryptFieldInput{
+							{Key: "ok", AadField: "ok", Plaintext: "v"},
+						},
+					},
+					{
+						ContextId: "c-dup",
+						EncryptFields: []*vaultv1.EncryptFieldInput{
+							{Key: "dup", AadField: "a", Plaintext: "v1"},
+							{Key: "dup", AadField: "b", Plaintext: "v2"},
+						},
+					},
+				},
+			},
+			{
+				name: "control char DEL key in BatchTokenize",
+				batchCascade: []*vaultv1.EntityCascade{
+					{
+						ContextId: "c-del",
+						EncryptFields: []*vaultv1.EncryptFieldInput{
+							{Key: "bad\x7fkey", AadField: "a", Plaintext: "secret-batch-pt"},
+						},
+					},
+				},
+				forbiddenRaw: "bad\x7fkey",
+			},
+		}
+
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+				mockSrv := &mockVaultServer{}
+				conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
+
+				client, err := clients.NewVaultClient(
+					"bufnet",
+					clients.WithGRPCConn(conn),
+					clients.WithToken(validAuthFixture),
+					clients.WithChunkSize(1),
+					clients.WithMaxRetries(3),
+				)
+				require.NoError(t, err)
+				t.Cleanup(func() { _ = client.Close() })
+
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+
+				var callErr error
+				if tc.batchCascade != nil {
+					var res []*vaultv1.EntityCascadeResult
+					res, callErr = client.BatchTokenize(ctx, domainURN, tc.batchCascade)
+					require.Error(t, callErr)
+					assert.Nil(t, res)
+				} else {
+					var res *clients.TokenizeResult
+					res, callErr = client.Tokenize(ctx, domainURN, nil, tc.tokenFields...)
+					require.Error(t, callErr)
+					assert.Nil(t, res)
+				}
+				assert.True(t, errors.Is(callErr, clients.ErrSystemUnavailable), "got: %v", callErr)
+				assert.Contains(t, callErr.Error(), "remediation:")
+				assert.Equal(t, int32(0), interceptorCalls.Load())
+				assert.Equal(t, int32(0), mockSrv.tokenizeCalls.Load())
+				assert.Equal(t, int32(0), mockSrv.batchCalls.Load())
+				if tc.forbiddenRaw != "" {
+					assert.NotContains(t, callErr.Error(), tc.forbiddenRaw)
+				}
+			})
+		}
+	})
+
+	t.Run("post-RPC EncryptedValues faults fail closed in 1 call with zero retries", func(t *testing.T) {
+		t.Parallel()
+		tests := []struct {
+			name        string
+			reqFields   []clients.EncryptFieldInput
+			identifiers []*vaultv1.EntityIdentifier
+			respOutputs []*vaultv1.EncryptedFieldOutput
+		}{
+			{
+				name: "dropped ciphertext",
+				reqFields: []clients.EncryptFieldInput{
+					{Key: "k1", AADField: "k1", Plaintext: "v1"},
+					{Key: "k2", AADField: "k2", Plaintext: "v2"},
+				},
+				respOutputs: []*vaultv1.EncryptedFieldOutput{
+					{Key: "k1", Ciphertext: validCipher},
+				},
+			},
+			{
+				name:      "unexpected output when request EncryptFields is empty",
+				reqFields: nil,
+				respOutputs: []*vaultv1.EncryptedFieldOutput{
+					{Key: "unexpected", Ciphertext: validCipher},
+				},
+			},
+			{
+				name: "extra output",
+				reqFields: []clients.EncryptFieldInput{
+					{Key: "k1", AADField: "k1", Plaintext: "v1"},
+				},
+				respOutputs: []*vaultv1.EncryptedFieldOutput{
+					{Key: "k1", Ciphertext: validCipher},
+					{Key: "k2", Ciphertext: validCipher},
+				},
+			},
+			{
+				name: "swapped key mismatch",
+				reqFields: []clients.EncryptFieldInput{
+					{Key: "expected_key", AADField: "k1", Plaintext: "v1"},
+				},
+				respOutputs: []*vaultv1.EncryptedFieldOutput{
+					{Key: "wrong_key", Ciphertext: validCipher},
+				},
+			},
+			{
+				name: "duplicate response key",
+				reqFields: []clients.EncryptFieldInput{
+					{Key: "k1", AADField: "k1", Plaintext: "v1"},
+					{Key: "k2", AADField: "k2", Plaintext: "v2"},
+				},
+				respOutputs: []*vaultv1.EncryptedFieldOutput{
+					{Key: "k1", Ciphertext: validCipher},
+					{Key: "k1", Ciphertext: validCipher},
+				},
+			},
+			{
+				name: "blank response key",
+				reqFields: []clients.EncryptFieldInput{
+					{Key: "k1", AADField: "k1", Plaintext: "v1"},
+				},
+				respOutputs: []*vaultv1.EncryptedFieldOutput{
+					{Key: "  ", Ciphertext: validCipher},
+				},
+			},
+			{
+				name: "control char in response key",
+				reqFields: []clients.EncryptFieldInput{
+					{Key: "k1", AADField: "k1", Plaintext: "v1"},
+				},
+				respOutputs: []*vaultv1.EncryptedFieldOutput{
+					{Key: "k1\n", Ciphertext: validCipher},
+				},
+			},
+			{
+				name: "nil EncryptedFieldOutput",
+				reqFields: []clients.EncryptFieldInput{
+					{Key: "k1", AADField: "k1", Plaintext: "v1"},
+				},
+				respOutputs: []*vaultv1.EncryptedFieldOutput{nil},
+			},
+			{
+				name: "missing enc:v1 prefix",
+				reqFields: []clients.EncryptFieldInput{
+					{Key: "k1", AADField: "k1", Plaintext: "v1"},
+				},
+				respOutputs: []*vaultv1.EncryptedFieldOutput{
+					{Key: "k1", Ciphertext: "YWJjZGVm"},
+				},
+			},
+			{
+				name: "enc:v1 with empty payload",
+				reqFields: []clients.EncryptFieldInput{
+					{Key: "k1", AADField: "k1", Plaintext: "v1"},
+				},
+				respOutputs: []*vaultv1.EncryptedFieldOutput{
+					{Key: "k1", Ciphertext: "enc:v1:"},
+				},
+			},
+			{
+				name: "invalid base64 payload",
+				reqFields: []clients.EncryptFieldInput{
+					{Key: "k1", AADField: "k1", Plaintext: "v1"},
+				},
+				respOutputs: []*vaultv1.EncryptedFieldOutput{
+					{Key: "k1", Ciphertext: "enc:v1:not!valid!b64"},
+				},
+			},
+			{
+				name: "non-canonical base64 padding bits",
+				reqFields: []clients.EncryptFieldInput{
+					{Key: "k1", AADField: "k1", Plaintext: "v1"},
+				},
+				respOutputs: []*vaultv1.EncryptedFieldOutput{
+					{Key: "k1", Ciphertext: "enc:v1:YR=="},
+				},
+			},
+			{
+				name: "unpadded base64 payload",
+				reqFields: []clients.EncryptFieldInput{
+					{Key: "k1", AADField: "k1", Plaintext: "v1"},
+				},
+				respOutputs: []*vaultv1.EncryptedFieldOutput{
+					{Key: "k1", Ciphertext: "enc:v1:YQ"},
+				},
+			},
+			{
+				name: "control char newline in ciphertext",
+				reqFields: []clients.EncryptFieldInput{
+					{Key: "k1", AADField: "k1", Plaintext: "v1"},
+				},
+				respOutputs: []*vaultv1.EncryptedFieldOutput{
+					{Key: "k1", Ciphertext: validCipher + "\n"},
+				},
+			},
+			{
+				name: "control char carriage return in ciphertext",
+				reqFields: []clients.EncryptFieldInput{
+					{Key: "k1", AADField: "k1", Plaintext: "v1"},
+				},
+				respOutputs: []*vaultv1.EncryptedFieldOutput{
+					{Key: "k1", Ciphertext: validCipher + "\r"},
+				},
+			},
+			{
+				name: "control char NUL in ciphertext",
+				reqFields: []clients.EncryptFieldInput{
+					{Key: "k1", AADField: "k1", Plaintext: "v1"},
+				},
+				respOutputs: []*vaultv1.EncryptedFieldOutput{
+					{Key: "k1", Ciphertext: "enc:v1:\x00YWJj"},
+				},
+			},
+			{
+				name: "control char DEL in ciphertext",
+				reqFields: []clients.EncryptFieldInput{
+					{Key: "k1", AADField: "k1", Plaintext: "v1"},
+				},
+				respOutputs: []*vaultv1.EncryptedFieldOutput{
+					{Key: "k1", Ciphertext: validCipher + "\x7f"},
+				},
+			},
+			{
+				name: "zero identifiers with non-empty EncryptFields still validates outputs",
+				reqFields: []clients.EncryptFieldInput{
+					{Key: "k1", AADField: "k1", Plaintext: "v1"},
+				},
+				identifiers: nil,
+				respOutputs: []*vaultv1.EncryptedFieldOutput{
+					{Key: "k1", Ciphertext: "bad-prefix"},
+				},
+			},
+		}
+
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+				mockSrv := &mockVaultServer{
+					customTokenize: func(ctx context.Context, req *vaultv1.TokenizeRequest) (*vaultv1.TokenizeResponse, error) {
+						return &vaultv1.TokenizeResponse{
+							Tokens:          map[string]string{"urn:supercargo:hub:entity:email:a@example.com": "tok-1"},
+							IdSearchHash:    "hash-1",
+							EncryptedValues: tc.respOutputs,
+						}, nil
+					},
+					customBatchTokenize: func(ctx context.Context, req *vaultv1.BatchTokenizeRequest) (*vaultv1.BatchTokenizeResponse, error) {
+						return &vaultv1.BatchTokenizeResponse{
+							Results: []*vaultv1.EntityCascadeResult{
+								{
+									ContextId:       req.Cascades[0].ContextId,
+									Tokens:          map[string]string{"urn:supercargo:hub:entity:email:a@example.com": "tok-1"},
+									IdSearchHash:    "hash-1",
+									EncryptedValues: tc.respOutputs,
+								},
+							},
+						}, nil
+					},
+				}
+				conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
+
+				client, err := clients.NewVaultClient(
+					"bufnet",
+					clients.WithGRPCConn(conn),
+					clients.WithToken(validAuthFixture),
+					clients.WithMaxRetries(3),
+					clients.WithRetryDelay(5*time.Millisecond),
+				)
+				require.NoError(t, err)
+				t.Cleanup(func() { _ = client.Close() })
+
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+
+				idents := tc.identifiers
+				if idents == nil && tc.name != "zero identifiers with non-empty EncryptFields still validates outputs" {
+					idents = []*vaultv1.EntityIdentifier{
+						{Urn: "urn:supercargo:hub:entity:email", Value: "a@example.com"},
+					}
+				}
+
+				// Verify Tokenize
+				tokRes, err := client.Tokenize(ctx, domainURN, idents, tc.reqFields...)
+				require.Error(t, err)
+				assert.Nil(t, tokRes)
+				assert.True(t, errors.Is(err, clients.ErrSystemUnavailable), "Tokenize err: %v", err)
+				assert.Contains(t, err.Error(), "remediation:")
+				assert.Equal(t, int32(1), mockSrv.tokenizeCalls.Load())
+
+				// Verify BatchTokenize
+				protoFields := make([]*vaultv1.EncryptFieldInput, 0, len(tc.reqFields))
+				for _, rf := range tc.reqFields {
+					protoFields = append(protoFields, &vaultv1.EncryptFieldInput{
+						Key:       rf.Key,
+						AadField:  rf.AADField,
+						Plaintext: rf.Plaintext,
+					})
+				}
+				batchRes, err := client.BatchTokenize(ctx, domainURN, []*vaultv1.EntityCascade{
+					{
+						ContextId:     "ctx-fault",
+						Identifiers:   idents,
+						EncryptFields: protoFields,
+					},
+				})
+				require.Error(t, err)
+				assert.Nil(t, batchRes)
+				assert.True(t, errors.Is(err, clients.ErrSystemUnavailable), "BatchTokenize err: %v", err)
+				assert.Contains(t, err.Error(), "remediation:")
+				assert.Equal(t, int32(1), mockSrv.batchCalls.Load())
+				assert.Equal(t, int32(2), interceptorCalls.Load())
+			})
+		}
+	})
+
+	t.Run("multi-chunk BatchTokenize aborts on chunk 2 validation failure without partial results", func(t *testing.T) {
+		t.Parallel()
+		mockSrv := &mockVaultServer{
+			customBatchTokenize: func(ctx context.Context, req *vaultv1.BatchTokenizeRequest) (*vaultv1.BatchTokenizeResponse, error) {
+				c := req.Cascades[0]
+				if c.ContextId == "chunk-2" {
+					return &vaultv1.BatchTokenizeResponse{
+						Results: []*vaultv1.EntityCascadeResult{
+							{
+								ContextId:       c.ContextId,
+								Tokens:          map[string]string{},
+								EncryptedValues: []*vaultv1.EncryptedFieldOutput{{Key: "k1", Ciphertext: "corrupt"}},
+							},
+						},
+					}, nil
+				}
+				return &vaultv1.BatchTokenizeResponse{
+					Results: []*vaultv1.EntityCascadeResult{
+						{
+							ContextId:       c.ContextId,
+							Tokens:          map[string]string{},
+							EncryptedValues: []*vaultv1.EncryptedFieldOutput{{Key: "k1", Ciphertext: validCipher}},
+						},
+					},
+				}, nil
+			},
+		}
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
+
+		client, err := clients.NewVaultClient(
+			"bufnet",
+			clients.WithGRPCConn(conn),
+			clients.WithToken(validAuthFixture),
+			clients.WithChunkSize(1),
+			clients.WithMaxRetries(3),
+			clients.WithRetryDelay(5*time.Millisecond),
+		)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = client.Close() })
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		res, err := client.BatchTokenize(ctx, domainURN, []*vaultv1.EntityCascade{
+			{ContextId: "chunk-1", EncryptFields: []*vaultv1.EncryptFieldInput{{Key: "k1", AadField: "k1", Plaintext: "v1"}}},
+			{ContextId: "chunk-2", EncryptFields: []*vaultv1.EncryptFieldInput{{Key: "k1", AadField: "k1", Plaintext: "v2"}}},
+			{ContextId: "chunk-3", EncryptFields: []*vaultv1.EncryptFieldInput{{Key: "k1", AadField: "k1", Plaintext: "v3"}}},
+		})
+		require.Error(t, err)
+		assert.Nil(t, res)
+		assert.True(t, errors.Is(err, clients.ErrSystemUnavailable))
+		assert.Equal(t, int32(2), mockSrv.batchCalls.Load(), "must abort after chunk 2 without dispatching chunk 3 or retrying chunk 2")
+		assert.Equal(t, int32(2), interceptorCalls.Load())
+	})
+}
+
+func TestVaultClient_Subcutaneous_EncryptScrubbing(t *testing.T) {
+	t.Parallel()
+	const validAuthFixture = "valid-vault-token-scrub-1640"
+	const sensitivePlaintext = "SuperSecretPlaintext-1640"
+	const sensitiveIdent = "pii-alice-1640@example.com"
+	syntheticJWT := "eyJ" + "hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9" + "." + "eyJzdWIiOiJ1c2VyLTE2NDAifQ" + "." + "sig1234567890abcdef"
+
+	assertCleanErrorChain := func(t *testing.T, err error, forbidden ...string) {
+		t.Helper()
+		require.Error(t, err)
+		for _, f := range forbidden {
+			assert.NotContains(t, err.Error(), f)
+			for u := err; u != nil; u = errors.Unwrap(u) {
+				assert.NotContains(t, u.Error(), f)
+			}
+		}
+		if st, ok := status.FromError(err); ok {
+			for _, f := range forbidden {
+				assert.NotContains(t, st.Message(), f)
+			}
+		}
+	}
+
+	t.Run("gRPC status errors scrub plaintext identifier value raw JWT and Bearer secret while preserving status code", func(t *testing.T) {
+		t.Parallel()
+		mockSrv := &mockVaultServer{
+			customTokenize: func(ctx context.Context, req *vaultv1.TokenizeRequest) (*vaultv1.TokenizeResponse, error) {
+				return nil, status.Errorf(
+					codes.Unavailable,
+					"vault failed for plaintext=%s ident=%s jwt=%s %s",
+					sensitivePlaintext,
+					sensitiveIdent,
+					syntheticJWT,
+					testBearer(validAuthFixture),
+				)
+			},
+			customBatchTokenize: func(ctx context.Context, req *vaultv1.BatchTokenizeRequest) (*vaultv1.BatchTokenizeResponse, error) {
+				return nil, status.Errorf(
+					codes.InvalidArgument,
+					"bad payload plaintext=%s ident=%s jwt=%s %s",
+					sensitivePlaintext,
+					sensitiveIdent,
+					syntheticJWT,
+					testBearer(validAuthFixture),
+				)
+			},
+		}
+		conn, _ := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
+
+		client, err := clients.NewVaultClient(
+			"bufnet",
+			clients.WithGRPCConn(conn),
+			clients.WithToken(validAuthFixture),
+			clients.WithMaxRetries(2),
+			clients.WithRetryDelay(1*time.Millisecond),
+		)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = client.Close() })
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		_, err = client.Tokenize(ctx, "urn:supercargo:hub:identity_domain:default",
+			[]*vaultv1.EntityIdentifier{{Urn: "urn:supercargo:hub:entity:email", Value: sensitiveIdent}},
+			clients.EncryptFieldInput{Key: "notes", AADField: "notes", Plaintext: sensitivePlaintext},
+		)
+		assertCleanErrorChain(t, err, sensitivePlaintext, sensitiveIdent, syntheticJWT, validAuthFixture)
+		assert.Equal(t, codes.Unavailable, status.Code(err))
+		assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+
+		_, err = client.BatchTokenize(ctx, "urn:supercargo:hub:identity_domain:default", []*vaultv1.EntityCascade{
+			{
+				ContextId:     "ctx-scrub",
+				Identifiers:   []*vaultv1.EntityIdentifier{{Urn: "urn:supercargo:hub:entity:email", Value: sensitiveIdent}},
+				EncryptFields: []*vaultv1.EncryptFieldInput{{Key: "notes", AadField: "notes", Plaintext: sensitivePlaintext}},
+			},
+		})
+		assertCleanErrorChain(t, err, sensitivePlaintext, sensitiveIdent, syntheticJWT, validAuthFixture)
+		assert.Equal(t, codes.InvalidArgument, status.Code(err))
+		assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+	})
+
+	t.Run("tokenProvider error scrubs raw JWT Bearer and cleartext while preserving context.DeadlineExceeded", func(t *testing.T) {
+		t.Parallel()
+		const providerLeak = "provider-leak-secret-1640"
+		mockSrv := &mockVaultServer{}
+		conn, interceptorCalls := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
+
+		client, err := clients.NewVaultClient(
+			"bufnet",
+			clients.WithGRPCConn(conn),
+			clients.WithTokenProvider(func(context.Context) (string, error) {
+				return "", fmt.Errorf(
+					"oauth failed for %s jwt=%s pt=%s id=%s: %w",
+					testBearer(providerLeak),
+					syntheticJWT,
+					sensitivePlaintext,
+					sensitiveIdent,
+					context.DeadlineExceeded,
+				)
+			}),
+		)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = client.Close() })
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		_, err = client.Tokenize(ctx, "urn:supercargo:hub:identity_domain:default",
+			[]*vaultv1.EntityIdentifier{{Urn: "urn:supercargo:hub:entity:email", Value: sensitiveIdent}},
+			clients.EncryptFieldInput{Key: "notes", AADField: "notes", Plaintext: sensitivePlaintext},
+		)
+		assertCleanErrorChain(t, err, providerLeak, syntheticJWT, sensitivePlaintext, sensitiveIdent)
+		assert.True(t, errors.Is(err, context.DeadlineExceeded))
+		assert.Contains(t, err.Error(), "Bearer [REDACTED]")
+		assert.Equal(t, int32(0), interceptorCalls.Load())
+	})
+
+	t.Run("preflight and post-RPC validation errors never emit short or long Plaintext or JWTs", func(t *testing.T) {
+		t.Parallel()
+		mockSrv := &mockVaultServer{
+			customTokenize: func(ctx context.Context, req *vaultv1.TokenizeRequest) (*vaultv1.TokenizeResponse, error) {
+				return &vaultv1.TokenizeResponse{
+					Tokens: map[string]string{"urn:supercargo:hub:entity:email:" + sensitiveIdent: "tok-1"},
+					EncryptedValues: []*vaultv1.EncryptedFieldOutput{
+						{Key: "key-" + syntheticJWT, Ciphertext: "invalid"},
+					},
+				}, nil
+			},
+		}
+		conn, _ := startSubcutaneousVaultServer(t, mockSrv, validAuthFixture)
+
+		client, err := clients.NewVaultClient(
+			"bufnet",
+			clients.WithGRPCConn(conn),
+			clients.WithToken(validAuthFixture),
+		)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = client.Close() })
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		// Short 3-char plaintext in preflight validation error must never be emitted
+		_, err = client.Tokenize(ctx, "urn:supercargo:hub:identity_domain:default", nil,
+			clients.EncryptFieldInput{Key: "   ", AADField: "col", Plaintext: "xyz"},
+		)
+		assertCleanErrorChain(t, err, "xyz")
+		assert.True(t, errors.Is(err, clients.ErrSystemUnavailable))
+
+		// Post-RPC validation error containing raw JWT in key must scrub JWT while preserving ErrSystemUnavailable
+		_, err = client.Tokenize(ctx, "urn:supercargo:hub:identity_domain:default",
+			[]*vaultv1.EntityIdentifier{{Urn: "urn:supercargo:hub:entity:email", Value: sensitiveIdent}},
+			clients.EncryptFieldInput{Key: "notes", AADField: "notes", Plaintext: "xyz"},
+		)
+		assertCleanErrorChain(t, err, "xyz", sensitiveIdent, syntheticJWT, validAuthFixture)
+		assert.True(t, errors.Is(err, clients.ErrSystemUnavailable))
+	})
+}
+
+func FuzzValidateEncryptedValues(f *testing.F) {
+	validB64 := base64.StdEncoding.EncodeToString([]byte("valid-aead-bytes"))
+	f.Add("full_name", "enc:v1:"+validB64)
+	f.Add("", "enc:v1:"+validB64)
+	f.Add("bad\nkey", "enc:v1:"+validB64)
+	f.Add("full_name", "enc:v1:")
+	f.Add("full_name", "missing-prefix:"+validB64)
+	f.Add("full_name", "enc:v1:not!valid!b64")
+	f.Add("full_name", "enc:v1:YR==")
+	f.Add("full_name", "enc:v1:"+validB64+"\n")
+	f.Add("full_name", "enc:v1:"+validB64+"\x00")
+	f.Add("full_name", "enc:v1:"+validB64+"\x7f")
+
+	f.Fuzz(func(t *testing.T, key, ciphertext string) {
+		outputs := []*vaultv1.EncryptedFieldOutput{
+			{Key: key, Ciphertext: ciphertext},
+		}
+		res, err := clients.EncryptedValuesMap(outputs)
+
+		hasCtrl := func(s string) bool {
+			for i := 0; i < len(s); i++ {
+				if s[i] < 0x20 || s[i] == 0x7f {
+					return true
+				}
+			}
+			return false
+		}
+
+		validKey := strings.TrimSpace(key) != "" && !hasCtrl(key)
+		validCipher := false
+		if strings.HasPrefix(ciphertext, "enc:v1:") && !hasCtrl(ciphertext) {
+			payload := strings.TrimPrefix(ciphertext, "enc:v1:")
+			if payload != "" {
+				if decoded, decErr := base64.StdEncoding.Strict().DecodeString(payload); decErr == nil && len(decoded) > 0 {
+					validCipher = true
+				}
+			}
+		}
+
+		if validKey && validCipher {
+			if err != nil {
+				t.Fatalf("expected valid key=%q ciphertext=%q to pass, got err: %v", key, ciphertext, err)
+			}
+			if res[key] != ciphertext {
+				t.Fatalf("round-trip mismatch for key=%q", key)
+			}
+		} else {
+			if err == nil {
+				t.Fatalf("expected invalid key=%q ciphertext=%q to fail closed", key, ciphertext)
+			}
+			if !errors.Is(err, clients.ErrSystemUnavailable) {
+				t.Fatalf("expected ErrSystemUnavailable, got: %v", err)
+			}
+		}
+
+		// Duplicate key check must always fail closed
+		dupRes, dupErr := clients.EncryptedValuesMap([]*vaultv1.EncryptedFieldOutput{
+			{Key: key, Ciphertext: "enc:v1:" + validB64},
+			{Key: key, Ciphertext: "enc:v1:" + validB64},
+		})
+		if dupErr == nil || dupRes != nil {
+			t.Fatalf("expected duplicate key=%q to fail closed", key)
+		}
 	})
 }

@@ -192,6 +192,15 @@ const (
 	// HubServiceCloseIncidentProcedure is the fully-qualified name of the HubService's CloseIncident
 	// RPC.
 	HubServiceCloseIncidentProcedure = "/hub.v1.HubService/CloseIncident"
+	// HubServiceListMonitoringTargetsProcedure is the fully-qualified name of the HubService's
+	// ListMonitoringTargets RPC.
+	HubServiceListMonitoringTargetsProcedure = "/hub.v1.HubService/ListMonitoringTargets"
+	// HubServiceSubmitAnomalyFeedbackProcedure is the fully-qualified name of the HubService's
+	// SubmitAnomalyFeedback RPC.
+	HubServiceSubmitAnomalyFeedbackProcedure = "/hub.v1.HubService/SubmitAnomalyFeedback"
+	// HubServiceListAnomalyFeedbackProcedure is the fully-qualified name of the HubService's
+	// ListAnomalyFeedback RPC.
+	HubServiceListAnomalyFeedbackProcedure = "/hub.v1.HubService/ListAnomalyFeedback"
 )
 
 // These variables are the protoreflect.Descriptor objects for the RPCs defined in this package.
@@ -257,6 +266,9 @@ var (
 	hubServiceGetAssetIncidentMethodDescriptor         = hubServiceServiceDescriptor.Methods().ByName("GetAssetIncident")
 	hubServiceAcknowledgeIncidentMethodDescriptor      = hubServiceServiceDescriptor.Methods().ByName("AcknowledgeIncident")
 	hubServiceCloseIncidentMethodDescriptor            = hubServiceServiceDescriptor.Methods().ByName("CloseIncident")
+	hubServiceListMonitoringTargetsMethodDescriptor    = hubServiceServiceDescriptor.Methods().ByName("ListMonitoringTargets")
+	hubServiceSubmitAnomalyFeedbackMethodDescriptor    = hubServiceServiceDescriptor.Methods().ByName("SubmitAnomalyFeedback")
+	hubServiceListAnomalyFeedbackMethodDescriptor      = hubServiceServiceDescriptor.Methods().ByName("ListAnomalyFeedback")
 )
 
 // HubServiceClient is a client for the hub.v1.HubService service.
@@ -386,6 +398,12 @@ type HubServiceClient interface {
 	AcknowledgeIncident(context.Context, *connect.Request[v1.AcknowledgeIncidentRequest]) (*connect.Response[v1.AcknowledgeIncidentResponse], error)
 	// Manually closes an open or acknowledged incident interval with an audited resolution and reason.
 	CloseIncident(context.Context, *connect.Request[v1.CloseIncidentRequest]) (*connect.Response[v1.CloseIncidentResponse], error)
+	// Lists enabled time-series anomaly monitoring targets enriched with effective governance state.
+	ListMonitoringTargets(context.Context, *connect.Request[v1.ListMonitoringTargetsRequest]) (*connect.Response[v1.ListMonitoringTargetsResponse], error)
+	// Submits structured operator or agent feedback for an anomaly incident or monitored asset.
+	SubmitAnomalyFeedback(context.Context, *connect.Request[v1.SubmitAnomalyFeedbackRequest]) (*connect.Response[v1.SubmitAnomalyFeedbackResponse], error)
+	// Lists recorded anomaly feedback entries filtered by asset URN, incident ID, or classification.
+	ListAnomalyFeedback(context.Context, *connect.Request[v1.ListAnomalyFeedbackRequest]) (*connect.Response[v1.ListAnomalyFeedbackResponse], error)
 }
 
 // NewHubServiceClient constructs a client for the hub.v1.HubService service. By default, it uses
@@ -758,6 +776,24 @@ func NewHubServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			connect.WithSchema(hubServiceCloseIncidentMethodDescriptor),
 			connect.WithClientOptions(opts...),
 		),
+		listMonitoringTargets: connect.NewClient[v1.ListMonitoringTargetsRequest, v1.ListMonitoringTargetsResponse](
+			httpClient,
+			baseURL+HubServiceListMonitoringTargetsProcedure,
+			connect.WithSchema(hubServiceListMonitoringTargetsMethodDescriptor),
+			connect.WithClientOptions(opts...),
+		),
+		submitAnomalyFeedback: connect.NewClient[v1.SubmitAnomalyFeedbackRequest, v1.SubmitAnomalyFeedbackResponse](
+			httpClient,
+			baseURL+HubServiceSubmitAnomalyFeedbackProcedure,
+			connect.WithSchema(hubServiceSubmitAnomalyFeedbackMethodDescriptor),
+			connect.WithClientOptions(opts...),
+		),
+		listAnomalyFeedback: connect.NewClient[v1.ListAnomalyFeedbackRequest, v1.ListAnomalyFeedbackResponse](
+			httpClient,
+			baseURL+HubServiceListAnomalyFeedbackProcedure,
+			connect.WithSchema(hubServiceListAnomalyFeedbackMethodDescriptor),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -823,6 +859,9 @@ type hubServiceClient struct {
 	getAssetIncident         *connect.Client[v1.GetAssetIncidentRequest, v1.GetAssetIncidentResponse]
 	acknowledgeIncident      *connect.Client[v1.AcknowledgeIncidentRequest, v1.AcknowledgeIncidentResponse]
 	closeIncident            *connect.Client[v1.CloseIncidentRequest, v1.CloseIncidentResponse]
+	listMonitoringTargets    *connect.Client[v1.ListMonitoringTargetsRequest, v1.ListMonitoringTargetsResponse]
+	submitAnomalyFeedback    *connect.Client[v1.SubmitAnomalyFeedbackRequest, v1.SubmitAnomalyFeedbackResponse]
+	listAnomalyFeedback      *connect.Client[v1.ListAnomalyFeedbackRequest, v1.ListAnomalyFeedbackResponse]
 }
 
 // ValidateProduct calls hub.v1.HubService.ValidateProduct.
@@ -1129,6 +1168,21 @@ func (c *hubServiceClient) CloseIncident(ctx context.Context, req *connect.Reque
 	return c.closeIncident.CallUnary(ctx, req)
 }
 
+// ListMonitoringTargets calls hub.v1.HubService.ListMonitoringTargets.
+func (c *hubServiceClient) ListMonitoringTargets(ctx context.Context, req *connect.Request[v1.ListMonitoringTargetsRequest]) (*connect.Response[v1.ListMonitoringTargetsResponse], error) {
+	return c.listMonitoringTargets.CallUnary(ctx, req)
+}
+
+// SubmitAnomalyFeedback calls hub.v1.HubService.SubmitAnomalyFeedback.
+func (c *hubServiceClient) SubmitAnomalyFeedback(ctx context.Context, req *connect.Request[v1.SubmitAnomalyFeedbackRequest]) (*connect.Response[v1.SubmitAnomalyFeedbackResponse], error) {
+	return c.submitAnomalyFeedback.CallUnary(ctx, req)
+}
+
+// ListAnomalyFeedback calls hub.v1.HubService.ListAnomalyFeedback.
+func (c *hubServiceClient) ListAnomalyFeedback(ctx context.Context, req *connect.Request[v1.ListAnomalyFeedbackRequest]) (*connect.Response[v1.ListAnomalyFeedbackResponse], error) {
+	return c.listAnomalyFeedback.CallUnary(ctx, req)
+}
+
 // HubServiceHandler is an implementation of the hub.v1.HubService service.
 type HubServiceHandler interface {
 	// Validates a manifest and its contracts without saving.
@@ -1256,6 +1310,12 @@ type HubServiceHandler interface {
 	AcknowledgeIncident(context.Context, *connect.Request[v1.AcknowledgeIncidentRequest]) (*connect.Response[v1.AcknowledgeIncidentResponse], error)
 	// Manually closes an open or acknowledged incident interval with an audited resolution and reason.
 	CloseIncident(context.Context, *connect.Request[v1.CloseIncidentRequest]) (*connect.Response[v1.CloseIncidentResponse], error)
+	// Lists enabled time-series anomaly monitoring targets enriched with effective governance state.
+	ListMonitoringTargets(context.Context, *connect.Request[v1.ListMonitoringTargetsRequest]) (*connect.Response[v1.ListMonitoringTargetsResponse], error)
+	// Submits structured operator or agent feedback for an anomaly incident or monitored asset.
+	SubmitAnomalyFeedback(context.Context, *connect.Request[v1.SubmitAnomalyFeedbackRequest]) (*connect.Response[v1.SubmitAnomalyFeedbackResponse], error)
+	// Lists recorded anomaly feedback entries filtered by asset URN, incident ID, or classification.
+	ListAnomalyFeedback(context.Context, *connect.Request[v1.ListAnomalyFeedbackRequest]) (*connect.Response[v1.ListAnomalyFeedbackResponse], error)
 }
 
 // NewHubServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -1624,6 +1684,24 @@ func NewHubServiceHandler(svc HubServiceHandler, opts ...connect.HandlerOption) 
 		connect.WithSchema(hubServiceCloseIncidentMethodDescriptor),
 		connect.WithHandlerOptions(opts...),
 	)
+	hubServiceListMonitoringTargetsHandler := connect.NewUnaryHandler(
+		HubServiceListMonitoringTargetsProcedure,
+		svc.ListMonitoringTargets,
+		connect.WithSchema(hubServiceListMonitoringTargetsMethodDescriptor),
+		connect.WithHandlerOptions(opts...),
+	)
+	hubServiceSubmitAnomalyFeedbackHandler := connect.NewUnaryHandler(
+		HubServiceSubmitAnomalyFeedbackProcedure,
+		svc.SubmitAnomalyFeedback,
+		connect.WithSchema(hubServiceSubmitAnomalyFeedbackMethodDescriptor),
+		connect.WithHandlerOptions(opts...),
+	)
+	hubServiceListAnomalyFeedbackHandler := connect.NewUnaryHandler(
+		HubServiceListAnomalyFeedbackProcedure,
+		svc.ListAnomalyFeedback,
+		connect.WithSchema(hubServiceListAnomalyFeedbackMethodDescriptor),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hub.v1.HubService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case HubServiceValidateProductProcedure:
@@ -1746,6 +1824,12 @@ func NewHubServiceHandler(svc HubServiceHandler, opts ...connect.HandlerOption) 
 			hubServiceAcknowledgeIncidentHandler.ServeHTTP(w, r)
 		case HubServiceCloseIncidentProcedure:
 			hubServiceCloseIncidentHandler.ServeHTTP(w, r)
+		case HubServiceListMonitoringTargetsProcedure:
+			hubServiceListMonitoringTargetsHandler.ServeHTTP(w, r)
+		case HubServiceSubmitAnomalyFeedbackProcedure:
+			hubServiceSubmitAnomalyFeedbackHandler.ServeHTTP(w, r)
+		case HubServiceListAnomalyFeedbackProcedure:
+			hubServiceListAnomalyFeedbackHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1993,4 +2077,16 @@ func (UnimplementedHubServiceHandler) AcknowledgeIncident(context.Context, *conn
 
 func (UnimplementedHubServiceHandler) CloseIncident(context.Context, *connect.Request[v1.CloseIncidentRequest]) (*connect.Response[v1.CloseIncidentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hub.v1.HubService.CloseIncident is not implemented"))
+}
+
+func (UnimplementedHubServiceHandler) ListMonitoringTargets(context.Context, *connect.Request[v1.ListMonitoringTargetsRequest]) (*connect.Response[v1.ListMonitoringTargetsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hub.v1.HubService.ListMonitoringTargets is not implemented"))
+}
+
+func (UnimplementedHubServiceHandler) SubmitAnomalyFeedback(context.Context, *connect.Request[v1.SubmitAnomalyFeedbackRequest]) (*connect.Response[v1.SubmitAnomalyFeedbackResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hub.v1.HubService.SubmitAnomalyFeedback is not implemented"))
+}
+
+func (UnimplementedHubServiceHandler) ListAnomalyFeedback(context.Context, *connect.Request[v1.ListAnomalyFeedbackRequest]) (*connect.Response[v1.ListAnomalyFeedbackResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hub.v1.HubService.ListAnomalyFeedback is not implemented"))
 }
