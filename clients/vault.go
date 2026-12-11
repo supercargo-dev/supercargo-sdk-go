@@ -2,9 +2,12 @@ package clients
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -84,6 +87,10 @@ func NewVaultClient(target string, opts ...Option) (*VaultClient, error) {
 	}, nil
 }
 
+const encryptedCiphertextPrefix = "enc:v1:"
+
+var vaultJWTPattern = regexp.MustCompile(`eyJ[A-Za-z0-9_-]{3,}\.[A-Za-z0-9_-]{3,}\.[A-Za-z0-9_-]*`)
+
 // EncryptFieldInput defines a single field to encrypt inline under the resolved entity DEK.
 type EncryptFieldInput struct {
 	Key       string
@@ -101,16 +108,23 @@ type TokenizeResult struct {
 
 // EncryptedValuesMap converts validated EncryptedFieldOutput entries into a map keyed by Key.
 func EncryptedValuesMap(outputs []*vaultv1.EncryptedFieldOutput) (map[string]string, error) {
+	return encryptedValuesMapWithScrub(outputs)
+}
+
+func encryptedValuesMapWithScrub(outputs []*vaultv1.EncryptedFieldOutput, secrets ...string) (map[string]string, error) {
 	result := make(map[string]string, len(outputs))
 	for i, item := range outputs {
 		if item == nil {
-			return nil, fmt.Errorf("%w: fail-closed: nil encrypted field output at index %d (remediation: verify Vault service health and response integrity)", ErrSystemUnavailable, i)
+			return nil, fmt.Errorf("%w: fail-closed: nil encrypted field output at index %d (remediation: verify Vault service health and encryption response integrity)", ErrSystemUnavailable, i)
 		}
-		if strings.TrimSpace(item.Key) == "" {
-			return nil, fmt.Errorf("%w: fail-closed: blank encrypted field key at index %d (remediation: verify Vault service health and response integrity)", ErrSystemUnavailable, i)
+		if !isValidEncryptKey(item.Key) {
+			return nil, fmt.Errorf("%w: fail-closed: invalid encrypted field key %s at index %d (remediation: verify Vault service health and encryption response integrity)", ErrSystemUnavailable, strconv.Quote(redactVaultString(item.Key, secrets...)), i)
 		}
 		if _, dup := result[item.Key]; dup {
-			return nil, fmt.Errorf("%w: fail-closed: duplicate encrypted field key %q (remediation: verify Vault service health and response integrity)", ErrSystemUnavailable, item.Key)
+			return nil, fmt.Errorf("%w: fail-closed: duplicate encrypted field key %s (remediation: verify Vault service health and encryption response integrity)", ErrSystemUnavailable, strconv.Quote(redactVaultString(item.Key, secrets...)))
+		}
+		if !isValidEncryptedCiphertext(item.Ciphertext) {
+			return nil, fmt.Errorf("%w: fail-closed: invalid ciphertext format for encrypted field key %s (remediation: verify Vault service health and enc:v1 base64 ciphertext framing)", ErrSystemUnavailable, strconv.Quote(redactVaultString(item.Key, secrets...)))
 		}
 		result[item.Key] = item.Ciphertext
 	}
@@ -123,13 +137,25 @@ func (c *VaultClient) Tokenize(ctx context.Context, identityDomainURN string, ca
 		return nil, errors.New("vault Tokenize failed: client is not initialized")
 	}
 
+	secrets := newSecretTracker(c.opts.token)
+	for _, ident := range cascade {
+		if ident != nil {
+			secrets.add(ident.Value)
+		}
+	}
+
 	protoEncryptFields := make([]*vaultv1.EncryptFieldInput, 0, len(encryptFields))
 	for _, f := range encryptFields {
+		secrets.add(f.Plaintext)
 		protoEncryptFields = append(protoEncryptFields, &vaultv1.EncryptFieldInput{
 			Key:       f.Key,
 			AadField:  f.AADField,
 			Plaintext: f.Plaintext,
 		})
+	}
+
+	if err := validateEncryptFieldInputs(protoEncryptFields, secrets.values()...); err != nil {
+		return nil, err
 	}
 
 	req := &vaultv1.TokenizeRequest{
@@ -138,7 +164,6 @@ func (c *VaultClient) Tokenize(ctx context.Context, identityDomainURN string, ca
 		EncryptFields:     protoEncryptFields,
 	}
 
-	secrets := newSecretTracker(c.opts.token)
 	var out *TokenizeResult
 	err := executeVaultRPC(ctx, c, "Tokenize", secrets,
 		func(callCtx context.Context) (*vaultv1.TokenizeResponse, error) {
@@ -185,6 +210,30 @@ func (c *VaultClient) BatchTokenize(ctx context.Context, identityDomainURN strin
 	}
 
 	secrets := newSecretTracker(c.opts.token)
+	for _, cascade := range cascades {
+		if cascade == nil {
+			continue
+		}
+		for _, ident := range cascade.Identifiers {
+			if ident != nil {
+				secrets.add(ident.Value)
+			}
+		}
+		for _, f := range cascade.EncryptFields {
+			if f != nil {
+				secrets.add(f.Plaintext)
+			}
+		}
+	}
+
+	for _, cascade := range cascades {
+		if cascade != nil && len(cascade.EncryptFields) > 0 {
+			if err := validateEncryptFieldInputs(cascade.EncryptFields, secrets.values()...); err != nil {
+				return nil, err
+			}
+		}
+	}
+
 	chunkSize := c.opts.chunkSize
 	if chunkSize <= 0 {
 		chunkSize = 100
@@ -253,7 +302,7 @@ func executeVaultRPC[Resp any](
 		authCtx, resolvedToken, err := attachAuthMetadataWithToken(ctx, c.opts)
 		secrets.add(resolvedToken)
 		if err != nil {
-			return sanitizeError(err, secrets.values()...)
+			return sanitizeVaultError(err, secrets.values()...)
 		}
 
 		callCtx := authCtx
@@ -276,24 +325,24 @@ func executeVaultRPC[Resp any](
 			lastErr = err
 			if attempt < maxRetries {
 				if ctxErr := ctx.Err(); ctxErr != nil {
-					return sanitizeError(ctxErr, secrets.values()...)
+					return sanitizeVaultError(ctxErr, secrets.values()...)
 				}
 				delay := computeBackoff(c.opts.retryDelay, attempt)
 				timer := time.NewTimer(delay)
 				select {
 				case <-ctx.Done():
 					timer.Stop()
-					return sanitizeError(ctx.Err(), secrets.values()...)
+					return sanitizeVaultError(ctx.Err(), secrets.values()...)
 				case <-timer.C:
 				}
 				continue
 			}
 			break
 		}
-		return fmt.Errorf("vault %s failed: %w", opName, sanitizeError(err, secrets.values()...))
+		return fmt.Errorf("vault %s failed: %w", opName, sanitizeVaultError(err, secrets.values()...))
 	}
 
-	return fmt.Errorf("exhausted retries in vault %s: %w", opName, sanitizeError(lastErr, secrets.values()...))
+	return fmt.Errorf("exhausted retries in vault %s: %w", opName, sanitizeVaultError(lastErr, secrets.values()...))
 }
 
 // Close closes the underlying gRPC connection if owned by this client.
@@ -304,11 +353,100 @@ func (c *VaultClient) Close() error {
 	return nil
 }
 
-func validateEncryptedFieldOutputs(reqFields []*vaultv1.EncryptFieldInput, respOutputs []*vaultv1.EncryptedFieldOutput, _ ...string) (map[string]string, error) {
+func hasControlChar(s string) bool {
+	for i := 0; i < len(s); i++ {
+		b := s[i]
+		if b < 0x20 || b == 0x7f {
+			return true
+		}
+	}
+	return false
+}
+
+func isValidEncryptKey(key string) bool {
+	return strings.TrimSpace(key) != "" && !hasControlChar(key)
+}
+
+func isValidEncryptedCiphertext(ciphertext string) bool {
+	if !strings.HasPrefix(ciphertext, encryptedCiphertextPrefix) {
+		return false
+	}
+	if hasControlChar(ciphertext) {
+		return false
+	}
+	payload := strings.TrimPrefix(ciphertext, encryptedCiphertextPrefix)
+	if payload == "" {
+		return false
+	}
+	decoded, err := base64.StdEncoding.Strict().DecodeString(payload)
+	return err == nil && len(decoded) > 0
+}
+
+func redactVaultString(msg string, secrets ...string) string {
+	jwts := vaultJWTPattern.FindAllString(msg, -1)
+	if len(jwts) == 0 {
+		return redactCredentials(msg, secrets...)
+	}
+	combined := make([]string, 0, len(secrets)+len(jwts))
+	combined = append(combined, secrets...)
+	combined = append(combined, jwts...)
+	return redactCredentials(msg, combined...)
+}
+
+func sanitizeVaultError(err error, secrets ...string) error {
+	if err == nil {
+		return nil
+	}
+	jwts := vaultJWTPattern.FindAllString(err.Error(), -1)
+	if st, ok := status.FromError(err); ok {
+		jwts = append(jwts, vaultJWTPattern.FindAllString(st.Message(), -1)...)
+	}
+	if len(jwts) == 0 {
+		return sanitizeError(err, secrets...)
+	}
+	combined := make([]string, 0, len(secrets)+len(jwts))
+	combined = append(combined, secrets...)
+	combined = append(combined, jwts...)
+	return sanitizeError(err, combined...)
+}
+
+func validateEncryptFieldInputs(fields []*vaultv1.EncryptFieldInput, secrets ...string) error {
+	if len(fields) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(fields))
+	for i, f := range fields {
+		if f == nil {
+			return fmt.Errorf("%w: fail-closed: nil encrypt field input at index %d (remediation: provide non-nil EncryptFieldInput with a unique non-blank Key)", ErrSystemUnavailable, i)
+		}
+		if !isValidEncryptKey(f.Key) {
+			return fmt.Errorf("%w: fail-closed: invalid encrypt field request key %s at index %d (remediation: provide non-blank Key without control characters)", ErrSystemUnavailable, strconv.Quote(redactVaultString(f.Key, secrets...)), i)
+		}
+		if _, dup := seen[f.Key]; dup {
+			return fmt.Errorf("%w: fail-closed: duplicate encrypt field request key %s (remediation: ensure every EncryptFieldInput.Key in a request is unique)", ErrSystemUnavailable, strconv.Quote(redactVaultString(f.Key, secrets...)))
+		}
+		seen[f.Key] = struct{}{}
+	}
+	return nil
+}
+
+func validateEncryptedFieldOutputs(reqFields []*vaultv1.EncryptFieldInput, respOutputs []*vaultv1.EncryptedFieldOutput, secrets ...string) (map[string]string, error) {
 	if len(respOutputs) != len(reqFields) {
 		return nil, fmt.Errorf("%w: fail-closed: encrypted field cardinality mismatch: expected %d, received %d (remediation: verify Vault service health and encryption response integrity)", ErrSystemUnavailable, len(reqFields), len(respOutputs))
 	}
-	return EncryptedValuesMap(respOutputs)
+	respMap, err := encryptedValuesMapWithScrub(respOutputs, secrets...)
+	if err != nil {
+		return nil, err
+	}
+	for i, reqField := range reqFields {
+		if reqField == nil {
+			return nil, fmt.Errorf("%w: fail-closed: nil encrypt field input at index %d (remediation: provide non-nil EncryptFieldInput with a unique non-blank Key)", ErrSystemUnavailable, i)
+		}
+		if _, ok := respMap[reqField.Key]; !ok {
+			return nil, fmt.Errorf("%w: fail-closed: missing encrypted field output for key %s (remediation: verify Vault service health and encryption response completeness)", ErrSystemUnavailable, strconv.Quote(redactVaultString(reqField.Key, secrets...)))
+		}
+	}
+	return respMap, nil
 }
 
 func validateCascadeResult(identityDomainURN string, idx int, cascade *vaultv1.EntityCascade, result *vaultv1.EntityCascadeResult, secrets ...string) error {
@@ -322,8 +460,8 @@ func validateCascadeResult(identityDomainURN string, idx int, cascade *vaultv1.E
 		return fmt.Errorf(
 			"%w: vault response context_id mismatch: expected '%s', got '%s'",
 			ErrSystemUnavailable,
-			redactCredentials(cascade.ContextId, secrets...),
-			redactCredentials(result.ContextId, secrets...),
+			redactVaultString(cascade.ContextId, secrets...),
+			redactVaultString(result.ContextId, secrets...),
 		)
 	}
 	if _, err := validateEncryptedFieldOutputs(cascade.EncryptFields, result.EncryptedValues, secrets...); err != nil {
@@ -340,7 +478,7 @@ func validateIdentifierTokens(identityDomainURN, contextID string, identifiers [
 		return fmt.Errorf(
 			"%w: fail-closed: vault returned empty token mapping for cascade context_id '%s' (remediation: verify Vault service health and identity domain salt configuration)",
 			ErrSystemUnavailable,
-			redactCredentials(contextID, secrets...),
+			redactVaultString(contextID, secrets...),
 		)
 	}
 
@@ -350,7 +488,7 @@ func validateIdentifierTokens(identityDomainURN, contextID string, identifiers [
 				"%w: fail-closed: invalid or empty identifier '%s' [MASKED] in cascade context_id '%s' (remediation: provide non-empty entity URN and identifier value)",
 				ErrSystemUnavailable,
 				redactIdentifierURN(ident, secrets...),
-				redactCredentials(contextID, secrets...),
+				redactVaultString(contextID, secrets...),
 			)
 		}
 
@@ -359,9 +497,9 @@ func validateIdentifierTokens(identityDomainURN, contextID string, identifiers [
 			return fmt.Errorf(
 				"%w: fail-closed: vault returned missing or invalid token for cascade context_id '%s', identifier '%s' [MASKED] in domain '%s' (remediation: verify Vault service health, identity domain salt configuration, and BatchTokenize response integrity)",
 				ErrSystemUnavailable,
-				redactCredentials(contextID, secrets...),
+				redactVaultString(contextID, secrets...),
 				redactIdentifierURN(ident, secrets...),
-				redactCredentials(identityDomainURN, secrets...),
+				redactVaultString(identityDomainURN, secrets...),
 			)
 		}
 	}
@@ -372,7 +510,7 @@ func redactIdentifierURN(ident *vaultv1.EntityIdentifier, secrets ...string) str
 	if ident == nil || strings.TrimSpace(ident.Urn) == "" {
 		return "unknown"
 	}
-	return redactCredentials(ident.Urn, secrets...)
+	return redactVaultString(ident.Urn, secrets...)
 }
 
 func resolveIdentifierToken(tokens map[string]string, ident *vaultv1.EntityIdentifier, allIdentifiers []*vaultv1.EntityIdentifier) (string, bool) {
